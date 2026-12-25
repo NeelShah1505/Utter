@@ -13,8 +13,11 @@ Host: macOS 26.5.1 (25F80), arm64. rustc 1.88.0. Swift 6.1. Debug `cargo test`, 
 - `setRequiresOnDeviceRecognition:` and `supportsOnDeviceRecognition` are in the compiled Swift object `utter_transcribe.o`. `strings` on that object also shows `setAddsPunctuation:`.
 - Lint gate is clean: `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` both pass (after F-026 fixes).
 - `cargo audit` reports **0 vulnerabilities** (after F-028); 13 remaining items are allowed unmaintained/unsound warnings in Tauri's Linux-only transitive deps.
-- `cargo test --bin utter`: 17 passed, 0 failed (+4 ignored live/bench tests).
+- `cargo test --bin utter`: 34 passed, 0 failed (+8 ignored live/bench/file integration tests).
+- Swift stitcher test (`stitcher.swift` + `stitcher_test.swift`): passed.
 - `node --test` on the site suites: 29 passed, 0 failed.
+- Visual browser verification (Playwright Chromium, 2026-12-25): `site/` verified at `1440×900`, `375×812`, `320×568` (zero horizontal overflow, zero external font/CDN requests; only the GitHub Releases API lookup leaves the origin, degrading gracefully on 404). Studio verified across Home, Dictionary, AI Cleanup, and Settings at `1000×700`.
+- Unified desktop + web finish (2026-12-25): real file transcription wired (`pick_audio_file` + Tauri drag-drop + progress bar), real `audio_level` live waveform wired in Bubble and Studio, Dictionary index/filter/edit bugs fixed, History XSS/inline-edit/honest-metrics fixed, F-029 Swift FFI shutdown drain added, `set_smart_mode` + `sound_effects` persisted and synced across windows, monochrome + `#FF3B30` glassmorphic design synced with zero indigo/pink/cyan leftovers.
 
 ### Engine benchmark (whisper.cpp), 2026-11-02
 

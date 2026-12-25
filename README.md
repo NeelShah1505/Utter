@@ -5,8 +5,10 @@ Type with your voice on a Mac. Speech is transcribed on your machine; nothing le
 Utter is a menu-bar dictation app for **macOS Apple Silicon**. Press a hotkey, speak English, press it again, and the text is typed into the focused app. MIT license. No account. No telemetry.
 
 **Two on-device speech engines:**
-- **Whisper (default)** — whisper.cpp with a downloadable model (`base.en` ≈142 MB recommended). Higher accuracy on numbers, names, and code terms, and your Dictionary biases recognition. Runs fully offline.
+- **Whisper (default)** — whisper.cpp with a SHA-256 verified downloadable model (`base.en` ≈142 MB recommended). Higher accuracy on numbers, names, and code terms, your Dictionary biases decoding, and a speech gate keeps silence/noise out of your document. Runs fully offline.
 - **Apple on-device** — zero download, English (US). Used automatically as a fallback until you download a Whisper model, or selectable in Settings.
+
+Also includes local **audio file transcription** (WAV, MP3, M4A, ALAC, FLAC, OGG, AIFF, CAF decoded in pure Rust — no ffmpeg), a real-time loudness waveform driven by RMS levels, and optional AI cleanup (Ollama or OpenAI-compatible HTTPS endpoints).
 
 | Platform | Status |
 |----------|--------|
