@@ -18,9 +18,14 @@ jobs:
 
   desktop:
     name: Rust lint + tests (macOS arm64)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Swift stitcher test
+        run: |
+          swiftc apps/desktop/src-tauri/helpers/stitcher.swift apps/desktop/src-tauri/helpers/stitcher_test.swift -o /tmp/utter-stitcher-test
+          /tmp/utter-stitcher-test
+          rm -f /tmp/utter-stitcher-test
       # Pinned: `clippy -D warnings` is deterministic only against a fixed
       # toolchain. A floating `stable` adds new lints every six weeks and would
       # break CI on unrelated PRs. Bump this deliberately.
