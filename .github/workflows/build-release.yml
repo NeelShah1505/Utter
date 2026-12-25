@@ -55,6 +55,16 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2.0.0"
 
+      - name: Configure portable Apple Silicon ggml flags
+        # Prevents ggml's M1/Xcode 16.4 -mcpu=native+noi8mm vs MATMUL_INT8
+        # mismatch and keeps release DMGs portable across M1–M4 (no SIGILL).
+        run: |
+          cat > "$RUNNER_TEMP/ggml-portable.cmake" <<'EOF'
+          set(GGML_NATIVE OFF CACHE BOOL "Disable -mcpu=native" FORCE)
+          set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod+noi8mm" CACHE STRING "Portable Apple Silicon baseline" FORCE)
+          EOF
+          echo "CMAKE_PROJECT_INCLUDE=$RUNNER_TEMP/ggml-portable.cmake" >> "$GITHUB_ENV"
+
       - name: Build macOS Apple Silicon
         working-directory: ./apps/desktop
         env:
