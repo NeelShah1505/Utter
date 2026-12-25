@@ -1,130 +1,222 @@
 /**
- * settings.js — Full Utter Studio & Flow Dashboard Logic
- * Handles tab navigation, interactive dictionary editor, AI configuration,
- * real-time transcription history, and Tauri IPC communication.
+ * settings.js — Utter Studio dashboard logic.
+ *
+ * Every control maps to real Rust commands & events:
+ *   - File transcription: `pick_audio_file`, `transcribe_file`, `file_transcribe_progress`, Tauri drag-drop
+ *   - Live mic level: `audio_level` event (0..1 RMS from utter-audio-feed)
+ *   - Smart context mode: `set_smart_mode` (persisted & applied in cleanup prompt)
+ *   - Sound cues: `Settings.sound_effects` (persisted & synced to bubble)
+ *   - Dictionary: real index-safe delete, filter tabs, inline edit, search
+ *   - History: honest metrics, inline editor (no window.prompt), two-step clear confirm
+ *   - Keychain: `has_keychain_secret` + `delete_keychain_secret`
+ *   - Onboarding: native <dialog> with real accessibility check & live mic level
  */
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------------------------------------------------------------------------
-// State & Element references
+// State
 // ---------------------------------------------------------------------------
 
 let currentSettings = {
   hotkey: 'CmdOrCtrl+Shift+D',
+  engine: 'whisper',
   model_path: '',
   audio_device: '',
   cleanup: { type: 'None' },
-  dictionary: []
+  dictionary: [],
+  live_typing: false,
+  smart_routing: true,
+  smart_mode: 'auto',
+  sound_effects: true,
 };
 
 let dictHistory = [];
-
-// DOM Elements
-const navItems          = document.querySelectorAll('.nav-item[data-tab]');
-const viewPanels        = document.querySelectorAll('.view-panel');
-const hotkeyInput       = document.getElementById('hotkey-input');
-const audioSelect       = document.getElementById('audio-device-select');
-const modelSelect       = document.getElementById('model-select');
-
-// AI Fields
-const engineRadios      = document.querySelectorAll('input[name="engine-type"]');
-const boxNone           = document.getElementById('box-None');
-const boxLocalOllama    = document.getElementById('box-LocalOllama');
-const boxOpenAiCompat   = document.getElementById('box-OpenAiCompat');
-const ollamaLocalUrl    = document.getElementById('ollama-local-url');
-const ollamaLocalModel  = document.getElementById('ollama-local-model');
-const oaiUrl            = document.getElementById('oai-url');
-const oaiModel          = document.getElementById('oai-model');
-const oaiKey            = document.getElementById('oai-key');
-const boxCustomPrompt   = document.getElementById('box-CustomPrompt');
-const aiCustomPrompt    = document.getElementById('ai-custom-prompt');
-const testBar           = document.getElementById('test-bar');
-const testBtn           = document.getElementById('cleanup-test-btn');
-const testResult        = document.getElementById('cleanup-test-result');
-
-// Dictionary Elements
-const dictTbody         = document.getElementById('dictionary-tbody');
-const btnShowAddModal   = document.getElementById('btn-show-add-modal');
-const addDictBox        = document.getElementById('add-dict-box');
-const btnSaveWord       = document.getElementById('btn-save-word');
-const btnCancelWord     = document.getElementById('btn-cancel-word');
-const newWordInput      = document.getElementById('new-word-input');
-const newReplaceInput   = document.getElementById('new-replace-input');
-const dictSearchInput   = document.getElementById('dict-search-input');
-
-// Save Toolbar
-const saveBtn           = document.getElementById('save-btn');
-const cancelBtn         = document.getElementById('cancel-btn');
-const saveStatus        = document.getElementById('save-status');
+let dictFilter = 'all';
+let editingDictIndex = null;
+let editingHistoryId = null;
+let currentDetectedApp = null;
+let currentSmartMode = 'auto';
+let isVoiceActive = false;
+let isTranscribingFile = false;
+let toastTimer = null;
+let clearConfirmTimer = null;
 
 // ---------------------------------------------------------------------------
-// 1. Navigation & Tab Switching
+// Helpers
 // ---------------------------------------------------------------------------
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatHotkeyShort(raw) {
+  if (!raw) return '⌘⇧D';
+  return raw
+    .replace(/CmdOrCtrl|CommandOrControl|Super|Cmd|Command/gi, '⌘')
+    .replace(/Shift/gi, '⇧')
+    .replace(/Alt|Option/gi, '⌥')
+    .replace(/Control|Ctrl/gi, '⌃')
+    .replace(/\+/g, '');
+}
+
+function errorText(err, fallback = 'Something went wrong.') {
+  if (!err) return fallback;
+  if (typeof err === 'string') return err;
+  return err.message || fallback;
+}
+
+const toastEl = document.getElementById('studio-toast');
+function showToast(message, durationMs = 2800) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.hidden = true;
+  }, durationMs);
+}
+
+// ---------------------------------------------------------------------------
+// 1. Navigation & Tabs
+// ---------------------------------------------------------------------------
+
+const navItems = Array.from(document.querySelectorAll('.nav-item[data-tab]'));
+const viewPanels = Array.from(document.querySelectorAll('.view-panel'));
+const saveToolbar = document.getElementById('save-toolbar');
 
 function switchTab(tabId) {
   if (!tabId) return;
-  navItems.forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
+  navItems.forEach((btn) => {
+    const active = btn.getAttribute('data-tab') === tabId;
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
-  viewPanels.forEach(panel => {
+  viewPanels.forEach((panel) => {
     panel.classList.toggle('active', panel.id === `view-${tabId}`);
   });
-  const saveToolbar = document.querySelector('.sticky-save-toolbar');
   if (saveToolbar) {
-    saveToolbar.style.display = (tabId === 'settings' || tabId === 'ai') ? 'flex' : 'none';
+    saveToolbar.hidden = !(tabId === 'settings' || tabId === 'ai');
   }
 }
 
-// Initial tab state
-switchTab('home');
-
-navItems.forEach(btn => {
+navItems.forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
 });
 
-document.getElementById('btn-explore-dict')?.addEventListener('click', () => {
-  switchTab('dictionary');
+listen('navigate_tab', ({ payload }) => {
+  if (payload) switchTab(payload);
 });
 
-// Listen for tray menu navigation events from Rust!
-listen('navigate_tab', (event) => {
-  if (event.payload) switchTab(event.payload);
-});
+switchTab('home');
 
 // ---------------------------------------------------------------------------
-// 2. AI Engine Mode Selector & Presets
+// 2. Engine Status Sync
 // ---------------------------------------------------------------------------
 
-const aiStatusNotice = document.getElementById('ai-status-notice');
-const btnGotoAiTab  = document.getElementById('btn-goto-ai-tab');
+function syncEngineCopy(engine) {
+  const isWhisper = engine !== 'apple';
+  const title = document.getElementById('sidebar-engine-title');
+  const sub = document.getElementById('sidebar-engine-sub');
+  const boxNoneDesc = document.getElementById('box-none-desc');
+  const footerText = document.getElementById('about-footer-text');
 
-if (btnGotoAiTab) {
-  btnGotoAiTab.addEventListener('click', () => switchTab('ai'));
+  if (title) title.textContent = isWhisper ? 'Whisper · Local' : 'Apple · On-device';
+  if (sub) sub.textContent = isWhisper ? 'Model local · no telemetry' : 'en-US · no download';
+  if (boxNoneDesc) {
+    boxNoneDesc.textContent = isWhisper
+      ? 'Speech is transcribed locally by whisper.cpp (falling back to Apple on-device if no Whisper model is downloaded yet). Nothing leaves your Mac.'
+      : 'Speech is transcribed locally by Apple on-device speech recognition (English US). Nothing leaves your Mac.';
+  }
+  if (footerText) {
+    footerText.textContent = isWhisper
+      ? 'Utter 0.1.0 · macOS Apple Silicon · local whisper.cpp · no telemetry'
+      : 'Utter 0.1.0 · macOS Apple Silicon · Apple on-device en-US · no telemetry';
+  }
 }
 
-function updateAiEngineVisibility(type) {
-  if (boxNone) boxNone.hidden = (type !== 'None');
-  if (boxLocalOllama) boxLocalOllama.hidden = (type !== 'LocalOllama');
-  if (boxOpenAiCompat) boxOpenAiCompat.hidden = (type !== 'OpenAiCompat');
-  if (boxCustomPrompt) boxCustomPrompt.hidden = (type === 'None');
-  if (testBar) testBar.hidden = (type === 'None');
-  if (aiStatusNotice) aiStatusNotice.hidden = (type !== 'None');
+function syncHotkeyBadges(raw) {
+  const short = formatHotkeyShort(raw);
+  const homeKbd = document.getElementById('home-hotkey-kbd');
+  const voiceKbd = document.getElementById('voice-hotkey-kbd');
+  if (homeKbd) homeKbd.textContent = short;
+  if (voiceKbd) voiceKbd.textContent = short;
+}
 
-  // Immediately clear any leftover test result message
+// ---------------------------------------------------------------------------
+// 3. AI Engine Visibility, Styles & Presets
+// ---------------------------------------------------------------------------
+
+const engineRadios     = Array.from(document.querySelectorAll('input[name="engine-type"]'));
+const boxNone          = document.getElementById('box-None');
+const boxLocalOllama   = document.getElementById('box-LocalOllama');
+const boxOpenAiCompat  = document.getElementById('box-OpenAiCompat');
+const boxCustomPrompt  = document.getElementById('box-CustomPrompt');
+const ollamaLocalUrl   = document.getElementById('ollama-local-url');
+const ollamaLocalModel = document.getElementById('ollama-local-model');
+const oaiUrl           = document.getElementById('oai-url');
+const oaiModel         = document.getElementById('oai-model');
+const oaiKey           = document.getElementById('oai-key');
+const aiCustomPrompt   = document.getElementById('ai-custom-prompt');
+const testBar          = document.getElementById('test-bar');
+const testBtn          = document.getElementById('cleanup-test-btn');
+const testResult       = document.getElementById('cleanup-test-result');
+const aiStatusNotice   = document.getElementById('ai-status-notice');
+const btnDeleteKey     = document.getElementById('btn-delete-key');
+const keychainPill     = document.getElementById('keychain-status-pill');
+
+document.getElementById('btn-goto-ai-tab')?.addEventListener('click', () => switchTab('ai'));
+
+function updateAiEngineVisibility(type) {
+  if (boxNone) boxNone.hidden = type !== 'None';
+  if (boxLocalOllama) boxLocalOllama.hidden = type !== 'LocalOllama';
+  if (boxOpenAiCompat) boxOpenAiCompat.hidden = type !== 'OpenAiCompat';
+  if (boxCustomPrompt) boxCustomPrompt.hidden = type === 'None';
+  if (testBar) testBar.hidden = type === 'None';
+  if (aiStatusNotice) aiStatusNotice.hidden = type !== 'None';
   if (testResult) {
     testResult.textContent = '';
     testResult.className = 'test-result-msg';
   }
+  if (type === 'OpenAiCompat') refreshKeychainStatus();
 }
 
-engineRadios.forEach(radio => {
+async function refreshKeychainStatus() {
+  try {
+    const saved = await invoke('has_keychain_secret', { account: 'cleanup_openai_compat_key' });
+    if (keychainPill) keychainPill.textContent = saved ? 'Keychain: key saved' : 'Keychain: no key saved';
+    if (btnDeleteKey) btnDeleteKey.hidden = !saved;
+  } catch {
+    if (btnDeleteKey) btnDeleteKey.hidden = true;
+  }
+}
+
+btnDeleteKey?.addEventListener('click', async () => {
+  try {
+    await invoke('delete_keychain_secret', { account: 'cleanup_openai_compat_key' });
+    if (oaiKey) oaiKey.value = '';
+    await refreshKeychainStatus();
+    showToast('Saved API key removed from Keychain.');
+  } catch (e) {
+    showToast(`Could not remove key: ${errorText(e)}`, 4000);
+  }
+});
+
+engineRadios.forEach((radio) => {
   radio.addEventListener('change', () => updateAiEngineVisibility(radio.value));
 });
 
-// Clear test results whenever the user types or alters AI configuration
-[ollamaLocalUrl, ollamaLocalModel, oaiUrl, oaiModel, oaiKey, aiCustomPrompt].forEach(input => {
+[ollamaLocalUrl, ollamaLocalModel, oaiUrl, oaiModel, oaiKey, aiCustomPrompt].forEach((input) => {
   input?.addEventListener('input', () => {
     if (testResult) {
       testResult.textContent = '';
@@ -133,10 +225,10 @@ engineRadios.forEach(radio => {
   });
 });
 
-document.querySelectorAll('.btn-preset').forEach(btn => {
+document.querySelectorAll('.btn-preset[data-url]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    if (oaiUrl) oaiUrl.value = btn.getAttribute('data-url');
-    if (oaiModel) oaiModel.value = btn.getAttribute('data-model');
+    if (oaiUrl) oaiUrl.value = btn.dataset.url || '';
+    if (oaiModel) oaiModel.value = btn.dataset.model || '';
     if (testResult) {
       testResult.textContent = '';
       testResult.className = 'test-result-msg';
@@ -145,175 +237,244 @@ document.querySelectorAll('.btn-preset').forEach(btn => {
 });
 
 const STYLE_PROMPTS = {
-  natural: "",
-  email: "Format this voice dictation into a polished, professional email with polite greetings and clear structure.",
-  chat: "Format this voice dictation into concise, direct chat messaging bullet points without fluff or salutations.",
-  developer: "Format this dictation for a software engineer, preserving code variable names (camelCase, snake_case), technical lingo, and terminal commands."
+  natural: '',
+  email: 'Format this voice dictation into a polished, professional email with clear structure and polite tone. Do not invent facts or recipients.',
+  chat: 'Format this voice dictation into a concise, direct chat message without stiff salutations or sign-offs.',
+  developer: 'Format this dictation for a software engineer, preserving variable names (camelCase, snake_case), flags, file paths, and terminal commands.',
 };
 
 function highlightActiveStyle(prompt) {
   const normalized = (prompt || '').trim();
-  let matchedKey = null;
-
+  let matched = null;
   if (!normalized) {
-    matchedKey = 'natural';
+    matched = 'natural';
   } else {
-    for (const [key, text] of Object.entries(STYLE_PROMPTS)) {
-      if (key !== 'natural' && normalized === text.trim()) {
-        matchedKey = key;
+    for (const [k, text] of Object.entries(STYLE_PROMPTS)) {
+      if (k !== 'natural' && normalized === text.trim()) {
+        matched = k;
         break;
       }
     }
   }
-
-  document.querySelectorAll('.style-card').forEach(c => {
-    const key = c.getAttribute('data-style');
-    const badge = c.querySelector('.badge-status');
-    const btn = c.querySelector('.btn-style-apply');
-    const isActive = (key === matchedKey);
-
-    c.classList.toggle('active-style', isActive);
-    if (badge) {
-      badge.classList.toggle('enabled', isActive);
-      badge.textContent = isActive ? 'Active' : (key === 'natural' ? 'Default' : 'Optional');
-    }
-    if (btn) {
-      btn.textContent = isActive ? 'Active' : 'Apply Style';
-    }
+  document.querySelectorAll('.style-card').forEach((card) => {
+    const key = card.dataset.style;
+    const isActive = key === matched;
+    card.classList.toggle('active-style', isActive);
+    card.setAttribute('aria-pressed', String(isActive));
+    const badge = card.querySelector('.badge-status');
+    const cta = card.querySelector('.style-cta');
+    if (badge) badge.textContent = isActive ? 'Active' : (key === 'natural' ? 'Default' : 'Optional');
+    if (cta) cta.textContent = isActive ? 'Active' : 'Apply style';
   });
 }
 
-function selectStyle(styleKey) {
-  const currentPrompt = (aiCustomPrompt ? aiCustomPrompt.value : '').trim();
-  let targetKey = styleKey;
-  if (styleKey !== 'natural' && currentPrompt === STYLE_PROMPTS[styleKey].trim()) {
-    targetKey = 'natural';
-  }
-
-  const promptText = STYLE_PROMPTS[targetKey] || '';
-  if (aiCustomPrompt) {
-    aiCustomPrompt.value = promptText;
-  }
+async function selectStyle(styleKey) {
+  const cur = (aiCustomPrompt?.value || '').trim();
+  const nextKey = (styleKey !== 'natural' && cur === STYLE_PROMPTS[styleKey].trim()) ? 'natural' : styleKey;
+  const promptText = STYLE_PROMPTS[nextKey] || '';
+  if (aiCustomPrompt) aiCustomPrompt.value = promptText;
   highlightActiveStyle(promptText);
-  saveSettingsSilently();
+  await saveSettingsSilently();
 
-  const currentEngine = document.querySelector('input[name="engine-type"]:checked')?.value || 'None';
-  if (currentEngine === 'None' && targetKey !== 'natural') {
-    if (saveStatus) {
-      saveStatus.textContent = 'ℹ️ Style saved. Note: Enable Ollama or Cloud AI in "AI & Models" to apply live writing styles.';
-      saveStatus.className = 'save-status-msg';
-      setTimeout(() => { if (saveStatus && saveStatus.textContent.startsWith('ℹ️')) saveStatus.textContent = ''; }, 4500);
-    }
+  const cleanupType = document.querySelector('input[name="engine-type"]:checked')?.value || 'None';
+  if (cleanupType === 'None' && nextKey !== 'natural') {
+    showToast('Style saved. Enable AI Cleanup to use it.', 3600);
+  } else {
+    showToast(nextKey === 'natural' ? 'Switched to Natural & Clean.' : `Style saved: ${nextKey}.`);
   }
 }
 
-document.querySelectorAll('.style-card').forEach(card => {
-  card.addEventListener('click', () => {
-    const styleKey = card.getAttribute('data-style');
-    selectStyle(styleKey);
-  });
+document.querySelectorAll('.style-card').forEach((card) => {
+  card.addEventListener('click', () => selectStyle(card.dataset.style));
 });
 
-const btnQuickAddSnippet = document.getElementById('btn-quick-add-snippet');
-if (btnQuickAddSnippet) {
-  btnQuickAddSnippet.addEventListener('click', () => {
-    switchTab('dictionary');
-    if (addDictBox) {
-      addDictBox.hidden = false;
-      if (newWordInput) newWordInput.focus();
-    }
-  });
-}
+// ---------------------------------------------------------------------------
+// 4. Dictionary Manager (index-safe delete, filter tabs, inline edit)
+// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// 3. Dictionary Manager Logic
-// ---------------------------------------------------------------------------
+const dictTbody       = document.getElementById('dictionary-tbody');
+const dictEmptyState  = document.getElementById('dict-empty-state');
+const addDictBox      = document.getElementById('add-dict-box');
+const newWordInput    = document.getElementById('new-word-input');
+const newReplaceInput = document.getElementById('new-replace-input');
+const dictSearchInput = document.getElementById('dict-search-input');
+const filterBtns      = Array.from(document.querySelectorAll('.filter-btn[data-filter]'));
 
 function renderDictionary() {
   if (!dictTbody) return;
   dictTbody.innerHTML = '';
-  
-  const query = dictSearchInput ? dictSearchInput.value.toLowerCase() : '';
+
+  const query = (dictSearchInput?.value || '').trim().toLowerCase();
   const items = currentSettings.dictionary || [];
 
-  items.filter(item => {
-    return item.word.toLowerCase().includes(query) || 
-           (item.replacement && item.replacement.toLowerCase().includes(query));
-  }).forEach((item, index) => {
+  const filtered = items
+    .map((item, realIndex) => ({ item, realIndex }))
+    .filter(({ item }) => {
+      if (dictFilter === 'replacements' && !item.replacement) return false;
+      if (!query) return true;
+      return item.word.toLowerCase().includes(query)
+        || (item.replacement && item.replacement.toLowerCase().includes(query));
+    });
+
+  if (dictEmptyState) {
+    if (items.length === 0) {
+      dictEmptyState.textContent = 'No dictionary entries yet. Add technical terms, names, or acronyms to bias Whisper decoding.';
+      dictEmptyState.hidden = false;
+    } else if (filtered.length === 0) {
+      dictEmptyState.textContent = 'No dictionary entries match your current filter.';
+      dictEmptyState.hidden = false;
+    } else {
+      dictEmptyState.hidden = true;
+    }
+  }
+
+  filtered.forEach(({ item, realIndex }) => {
     const tr = document.createElement('tr');
-    
+
+    if (editingDictIndex === realIndex) {
+      const tdWord = document.createElement('td');
+      const wInput = document.createElement('input');
+      wInput.type = 'text';
+      wInput.value = item.word;
+      wInput.setAttribute('aria-label', 'Spoken term');
+      tdWord.appendChild(wInput);
+
+      const tdRepl = document.createElement('td');
+      const rInput = document.createElement('input');
+      rInput.type = 'text';
+      rInput.value = item.replacement || '';
+      rInput.placeholder = 'Exact word (optional)';
+      rInput.setAttribute('aria-label', 'Replacement');
+      tdRepl.appendChild(rInput);
+
+      const tdAct = document.createElement('td');
+      tdAct.className = 'col-actions';
+      const wrap = document.createElement('div');
+      wrap.className = 'row-actions';
+
+      const saveRow = document.createElement('button');
+      saveRow.type = 'button';
+      saveRow.className = 'btn-action-sm';
+      saveRow.textContent = 'Save';
+      saveRow.addEventListener('click', async () => {
+        const w = wInput.value.trim();
+        const r = rInput.value.trim();
+        if (!w) return;
+        currentSettings.dictionary[realIndex] = { word: w, replacement: r || null };
+        editingDictIndex = null;
+        renderDictionary();
+        await saveSettingsSilently();
+        showToast('Dictionary entry updated.');
+      });
+
+      const cancelRow = document.createElement('button');
+      cancelRow.type = 'button';
+      cancelRow.className = 'btn-action-sm';
+      cancelRow.textContent = 'Cancel';
+      cancelRow.addEventListener('click', () => {
+        editingDictIndex = null;
+        renderDictionary();
+      });
+
+      wrap.append(saveRow, cancelRow);
+      tdAct.appendChild(wrap);
+      tr.append(tdWord, tdRepl, tdAct);
+      dictTbody.appendChild(tr);
+      wInput.focus();
+      return;
+    }
+
     const tdWord = document.createElement('td');
-    tdWord.innerHTML = `<strong>${escapeHtml(item.word)}</strong>`;
-    
-    const tdReplace = document.createElement('td');
-    tdReplace.textContent = item.replacement || '(Recognize exact word)';
-    if (!item.replacement) tdReplace.style.color = '#94A0B8';
+    const strong = document.createElement('strong');
+    strong.textContent = item.word;
+    tdWord.appendChild(strong);
 
-    const tdActions = document.createElement('td');
-    tdActions.className = 'col-actions';
-    const delBtn = document.createElement('button');
-    delBtn.className = 'btn-delete-icon';
-    delBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
-    delBtn.title = 'Remove word';
-    delBtn.onclick = () => {
-      currentSettings.dictionary.splice(index, 1);
+    const tdRepl = document.createElement('td');
+    if (item.replacement) {
+      tdRepl.textContent = item.replacement;
+    } else {
+      tdRepl.textContent = 'Bias recognition verbatim';
+      tdRepl.className = 'td-muted';
+    }
+
+    const tdAct = document.createElement('td');
+    tdAct.className = 'col-actions';
+    const wrap = document.createElement('div');
+    wrap.className = 'row-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn-action-sm';
+    editBtn.textContent = 'Edit';
+    editBtn.setAttribute('aria-label', `Edit ${item.word}`);
+    editBtn.addEventListener('click', () => {
+      editingDictIndex = realIndex;
       renderDictionary();
-      saveSettingsSilently();
-    };
+    });
 
-    tdActions.appendChild(delBtn);
-    tr.appendChild(tdWord);
-    tr.appendChild(tdReplace);
-    tr.appendChild(tdActions);
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-action-sm btn-action-danger';
+    delBtn.textContent = 'Delete';
+    delBtn.setAttribute('aria-label', `Delete ${item.word}`);
+    delBtn.addEventListener('click', async () => {
+      currentSettings.dictionary.splice(realIndex, 1);
+      editingDictIndex = null;
+      renderDictionary();
+      await saveSettingsSilently();
+      showToast(`Removed "${item.word}".`);
+    });
+
+    wrap.append(editBtn, delBtn);
+    tdAct.appendChild(wrap);
+    tr.append(tdWord, tdRepl, tdAct);
     dictTbody.appendChild(tr);
   });
 }
 
-if (dictSearchInput) {
-  dictSearchInput.addEventListener('input', renderDictionary);
-}
-
-if (btnShowAddModal) {
-  btnShowAddModal.addEventListener('click', () => {
-    addDictBox.hidden = false;
-    newWordInput.focus();
-  });
-}
-
-if (btnCancelWord) {
-  btnCancelWord.addEventListener('click', () => {
-    addDictBox.hidden = true;
-    newWordInput.value = '';
-    newReplaceInput.value = '';
-  });
-}
-
-if (btnSaveWord) {
-  btnSaveWord.addEventListener('click', () => {
-    const word = newWordInput.value.trim();
-    const replacement = newReplaceInput.value.trim();
-    if (!word) return;
-
-    if (!currentSettings.dictionary) currentSettings.dictionary = [];
-    currentSettings.dictionary.push({
-      word: word,
-      replacement: replacement ? replacement : null
+filterBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    dictFilter = btn.dataset.filter || 'all';
+    filterBtns.forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
     });
-
-    addDictBox.hidden = true;
-    newWordInput.value = '';
-    newReplaceInput.value = '';
     renderDictionary();
-    saveSettingsSilently();
   });
-}
+});
 
-function escapeHtml(str) {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
+dictSearchInput?.addEventListener('input', renderDictionary);
+
+document.getElementById('btn-show-add-modal')?.addEventListener('click', () => {
+  if (!addDictBox) return;
+  addDictBox.hidden = false;
+  newWordInput?.focus();
+});
+
+document.getElementById('btn-cancel-word')?.addEventListener('click', () => {
+  if (addDictBox) addDictBox.hidden = true;
+  if (newWordInput) newWordInput.value = '';
+  if (newReplaceInput) newReplaceInput.value = '';
+});
+
+addDictBox?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const word = (newWordInput?.value || '').trim();
+  const replacement = (newReplaceInput?.value || '').trim();
+  if (!word) return;
+  if (!currentSettings.dictionary) currentSettings.dictionary = [];
+  currentSettings.dictionary.push({ word, replacement: replacement || null });
+  addDictBox.hidden = true;
+  if (newWordInput) newWordInput.value = '';
+  if (newReplaceInput) newReplaceInput.value = '';
+  renderDictionary();
+  await saveSettingsSilently();
+  showToast(`Added "${word}" to Dictionary.`);
+});
 
 // ---------------------------------------------------------------------------
-// 4. Transcription Activity Feed & Stats
+// 5. History Feed & Honest Metrics (inline edit, two-step clear)
 // ---------------------------------------------------------------------------
 
 async function loadHistoryFromBackend() {
@@ -328,211 +489,242 @@ async function loadHistoryFromBackend() {
   }
 }
 
+function sourceLabel(entry) {
+  if (entry.source === 'file') return 'Audio file';
+  if (entry.source === 'dictation') return 'Dictation';
+  return 'Saved';
+}
+
 function updateHistoryUI() {
   const container = document.getElementById('history-list');
+  const statWords = document.getElementById('stat-words');
+  const statEntries = document.getElementById('stat-entries');
+  const statAvg = document.getElementById('stat-avg');
+  const clearBtn = document.getElementById('btn-clear-history');
+
   if (!container) return;
   container.innerHTML = '';
 
-  const statWords  = document.getElementById('stat-words');
-  const statWpm    = document.getElementById('stat-wpm');
-  const statStreak = document.getElementById('stat-streak');
+  const totalWords = dictHistory.reduce((sum, entry) => {
+    const n = Number.isFinite(entry.word_count) && entry.word_count > 0
+      ? entry.word_count
+      : (entry.text || '').split(/\s+/).filter(Boolean).length;
+    return sum + n;
+  }, 0);
+  const count = dictHistory.length;
+  const avg = count ? Math.round(totalWords / count) : 0;
 
-  if (dictHistory.length === 0) {
-    container.innerHTML = `
-      <div id="history-empty" class="empty-state-card">
-        <div class="empty-icon"><svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg></div>
-        <h4>No dictations yet</h4>
-        <p>Trigger dictation with Cmd+Shift+D anywhere on your Mac. Your real speech-to-text logs will appear here instantly with quick copy controls.</p>
-      </div>
+  if (statWords) statWords.textContent = totalWords.toLocaleString();
+  if (statEntries) statEntries.textContent = count.toLocaleString();
+  if (statAvg) statAvg.innerHTML = `${avg} <small>words</small>`;
+  if (clearBtn) clearBtn.disabled = count === 0;
+
+  if (count === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state-card';
+    empty.innerHTML = `
+      <svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="22"></line>
+      </svg>
+      <h3>No transcriptions yet</h3>
+      <p>Press ${escapeHtml(formatHotkeyShort(currentSettings.hotkey))} anywhere on your Mac, or drop an audio file above.</p>
     `;
-    if (statWords) statWords.textContent = '0';
-    if (statWpm) statWpm.innerHTML = '0 <small>wpm</small>';
-    if (statStreak) statStreak.innerHTML = '0 <small>days</small>';
+    container.appendChild(empty);
     return;
   }
 
-  let totalWords = 0;
-  dictHistory.forEach((entry, idx) => {
-    const wordCount = entry.word_count || entry.text.split(/\s+/).filter(w => w.length > 0).length;
-    totalWords += wordCount;
-    
-    const card = document.createElement('div');
+  dictHistory.forEach((entry) => {
+    const card = document.createElement('article');
     card.className = 'history-card';
-    card.innerHTML = `
-      <div class="history-meta">
-        <span class="history-time">${entry.timestamp || 'Just now'}</span>
-        <span class="history-app"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" style="vertical-align: middle; margin-right: 3px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Real-time Streamed</span>
-      </div>
-      <p class="history-text" id="hist-text-${idx}">${escapeHtml(entry.text)}</p>
-      <div class="history-actions">
-        <button class="btn-action-sm btn-copy-sm" data-idx="${idx}">Copy</button>
-        <button class="btn-action-sm btn-edit-sm" data-idx="${idx}">Edit</button>
-        <button class="btn-action-sm btn-action-danger btn-del-sm" data-idx="${idx}">Delete</button>
-      </div>
-    `;
-    
-    const copyBtn = card.querySelector('.btn-copy-sm');
-    copyBtn.onclick = () => {
-      navigator.clipboard.writeText(entry.text);
-      copyBtn.textContent = 'Copied!';
-      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
-    };
 
-    const delBtn = card.querySelector('.btn-del-sm');
-    delBtn.onclick = async () => {
+    const meta = document.createElement('div');
+    meta.className = 'history-meta';
+    const time = document.createElement('span');
+    time.textContent = entry.timestamp || 'Saved';
+    const src = document.createElement('span');
+    src.textContent = `${sourceLabel(entry)} · ${entry.word_count || 0} words`;
+    meta.append(time, src);
+    card.appendChild(meta);
+
+    if (editingHistoryId === entry.id) {
+      const area = document.createElement('textarea');
+      area.className = 'history-edit-area';
+      area.value = entry.text;
+      area.setAttribute('aria-label', 'Edit transcript');
+
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+
+      const commit = async () => {
+        const next = area.value.trim();
+        if (!next) return;
+        try {
+          dictHistory = await invoke('update_history_item', { id: entry.id, newText: next });
+        } catch (e) {
+          showToast(`Could not update: ${errorText(e)}`, 3600);
+        }
+        editingHistoryId = null;
+        updateHistoryUI();
+      };
+
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'btn-action-sm';
+      saveBtn.textContent = 'Save';
+      saveBtn.addEventListener('click', commit);
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-action-sm';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => {
+        editingHistoryId = null;
+        updateHistoryUI();
+      });
+
+      area.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); commit(); }
+        if (e.key === 'Escape') { editingHistoryId = null; updateHistoryUI(); }
+      });
+
+      actions.append(saveBtn, cancelBtn);
+      card.append(area, actions);
+      container.appendChild(card);
+      area.focus();
+      return;
+    }
+
+    const p = document.createElement('p');
+    p.className = 'history-text';
+    p.textContent = entry.text;
+    card.appendChild(p);
+
+    const actions = document.createElement('div');
+    actions.className = 'history-actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'btn-action-sm';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(entry.text);
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+      } catch {
+        showToast('Could not copy to clipboard.');
+      }
+    });
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn-action-sm';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => {
+      editingHistoryId = entry.id;
+      updateHistoryUI();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-action-sm btn-action-danger';
+    delBtn.textContent = 'Delete';
+    delBtn.addEventListener('click', async () => {
       try {
         dictHistory = await invoke('delete_history_item', { id: entry.id });
       } catch (e) {
-        dictHistory.splice(idx, 1);
+        showToast(`Delete failed: ${errorText(e)}`, 3600);
       }
       updateHistoryUI();
-    };
+    });
 
-    const editBtn = card.querySelector('.btn-edit-sm');
-    editBtn.onclick = async () => {
-      const newText = prompt('Edit transcript:', entry.text);
-      if (newText !== null && newText.trim() !== '') {
-        try {
-          dictHistory = await invoke('update_history_item', { id: entry.id, newText: newText.trim() });
-        } catch (e) {
-          dictHistory[idx].text = newText.trim();
-        }
-        updateHistoryUI();
-      }
-    };
-
+    actions.append(copyBtn, editBtn, delBtn);
+    card.appendChild(actions);
     container.appendChild(card);
   });
-
-  if (statWords) statWords.textContent = totalWords.toLocaleString();
-  if (statWpm) statWpm.innerHTML = `${totalWords > 0 ? 128 : 0} <small>wpm</small>`;
-  if (statStreak) statStreak.innerHTML = `1 <small>day</small>`;
 }
 
-document.getElementById('btn-clear-history')?.addEventListener('click', async () => {
+// Two-step inline confirmation for Clear History (no accidental wipe)
+const btnClearHistory = document.getElementById('btn-clear-history');
+const btnClearConfirm = document.getElementById('btn-clear-confirm');
+const btnClearCancel  = document.getElementById('btn-clear-cancel');
+
+function resetClearConfirm() {
+  if (clearConfirmTimer) { clearTimeout(clearConfirmTimer); clearConfirmTimer = null; }
+  if (btnClearHistory) btnClearHistory.hidden = false;
+  if (btnClearConfirm) btnClearConfirm.hidden = true;
+  if (btnClearCancel) btnClearCancel.hidden = true;
+}
+
+btnClearHistory?.addEventListener('click', () => {
+  if (!dictHistory.length) return;
+  btnClearHistory.hidden = true;
+  if (btnClearConfirm) btnClearConfirm.hidden = false;
+  if (btnClearCancel) btnClearCancel.hidden = false;
+  clearConfirmTimer = setTimeout(resetClearConfirm, 6000);
+});
+
+btnClearCancel?.addEventListener('click', resetClearConfirm);
+
+btnClearConfirm?.addEventListener('click', async () => {
+  resetClearConfirm();
   try {
     await invoke('clear_history');
-  } catch (e) {
-    console.error('clear_history failed:', e);
-  }
-  dictHistory = [];
-  updateHistoryUI();
-});
-
-// Real-time listener for finished dictations from engine
-listen('transcript_final', (event) => {
-  if (event.payload) {
-    if (event.payload.entry) {
-      dictHistory = dictHistory.filter(e => e.id !== event.payload.entry.id);
-      dictHistory.unshift(event.payload.entry);
-    } else if (event.payload.text) {
-      const timeStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' • ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      dictHistory.unshift({ id: 'hist_' + Date.now(), text: event.payload.text, timestamp: timeStr, word_count: event.payload.text.split(/\s+/).length });
-    }
+    dictHistory = [];
     updateHistoryUI();
+    showToast('History cleared.');
+  } catch (e) {
+    showToast(`Could not clear history: ${errorText(e)}`, 3600);
+  }
+});
+
+listen('transcript_final', ({ payload }) => {
+  if (!payload) return;
+  if (payload.entry) {
+    dictHistory = dictHistory.filter((e) => e.id !== payload.entry.id);
+    dictHistory.unshift(payload.entry);
+    updateHistoryUI();
+  } else if (payload.text) {
+    loadHistoryFromBackend();
   }
 });
 
 // ---------------------------------------------------------------------------
-// 5. Load Settings via IPC
+// 6. Settings Load / Save / Test / Whisper Models
 // ---------------------------------------------------------------------------
 
-async function loadSettings() {
-  try {
-    currentSettings = await invoke('get_settings');
-    console.log('Loaded settings:', currentSettings);
-  } catch (e) {
-    console.error('get_settings failed:', e);
-    return;
-  }
-
-  hotkeyInput.value = currentSettings.hotkey ?? 'CmdOrCtrl+Shift+D';
-
-  // Audio devices
-  try {
-    const devices = await invoke('list_audio_devices');
-    devices.forEach(name => {
-      const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      if (name === currentSettings.audio_device) opt.selected = true;
-      audioSelect.appendChild(opt);
-    });
-  } catch (e) {
-    console.warn('list_audio_devices failed:', e);
-  }
-
-  // Models
-  try {
-    const models = await invoke('list_models');
-    models.forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = m.path;
-      opt.textContent = `${m.name}`;
-      if (m.path === currentSettings.model_path) opt.selected = true;
-      modelSelect.appendChild(opt);
-    });
-  } catch (e) {
-    console.warn('list_models failed:', e);
-  }
-
-  // Transcription (speech) engine + Whisper model catalog
-  try {
-    const engine = currentSettings.engine === 'whisper' ? 'whisper' : 'apple';
-    const sr = document.querySelector(`input[name="speech-engine"][value="${engine}"]`);
-    if (sr) sr.checked = true;
-    await renderWhisperModels();
-    updateWhisperCardVisibility();
-  } catch (e) {
-    console.warn('speech engine UI failed:', e);
-  }
-
-  // AI Cleanup configuration
-  const cleanup = currentSettings.cleanup ?? { type: 'None' };
-  const engineType = cleanup.type ?? 'None';
-
-  const radio = document.querySelector(`input[name="engine-type"][value="${engineType}"]`);
-  if (radio) radio.checked = true;
-
-  if (engineType === 'LocalOllama') {
-    ollamaLocalUrl.value   = cleanup.url   ?? 'http://localhost:11434';
-    ollamaLocalModel.value = cleanup.model ?? 'llama3';
-    aiCustomPrompt.value   = cleanup.prompt ?? '';
-  } else if (engineType === 'OpenAiCompat') {
-    oaiUrl.value   = cleanup.url   ?? 'https://api.openai.com';
-    oaiModel.value = cleanup.model ?? 'gpt-4o-mini';
-    aiCustomPrompt.value   = cleanup.prompt ?? '';
-  } else {
-    aiCustomPrompt.value   = cleanup.prompt ?? '';
-  }
-
-  highlightActiveStyle(cleanup.prompt);
-  updateAiEngineVisibility(engineType);
-  const liveEl = document.getElementById('toggle-live-typing');
-  if (liveEl) liveEl.checked = currentSettings.live_typing === true;
-  const routeEl = document.getElementById('toggle-smart-routing');
-  if (routeEl) routeEl.checked = currentSettings.smart_routing !== false;
-  renderDictionary();
-  updateHistoryUI();
-}
-
-// ---------------------------------------------------------------------------
-// Transcription engine (Apple / Whisper) + model downloads
-// ---------------------------------------------------------------------------
+const hotkeyInput  = document.getElementById('hotkey-input');
+const audioSelect  = document.getElementById('audio-device-select');
+const modelSelect  = document.getElementById('model-select');
+const saveBtn      = document.getElementById('save-btn');
+const cancelBtn    = document.getElementById('cancel-btn');
+const saveStatus   = document.getElementById('save-status');
+const toggleSound  = document.getElementById('toggle-sound-effects');
+const toggleLive   = document.getElementById('toggle-live-typing');
+const toggleRoute  = document.getElementById('toggle-smart-routing');
 
 function currentSpeechEngine() {
-  return document.querySelector('input[name="speech-engine"]:checked')?.value || 'apple';
+  return document.querySelector('input[name="speech-engine"]:checked')?.value || 'whisper';
 }
 
 function updateWhisperCardVisibility() {
+  const engine = currentSpeechEngine();
   const card = document.getElementById('whisper-models-card');
-  if (card) card.hidden = currentSpeechEngine() !== 'whisper';
+  if (card) card.hidden = engine !== 'whisper';
+  syncEngineCopy(engine);
 }
 
 function setModelPath(path) {
   if (!modelSelect) return;
-  let opt = Array.from(modelSelect.options).find(o => o.value === path);
-  if (!opt) { opt = document.createElement('option'); opt.value = path; modelSelect.appendChild(opt); }
+  let opt = Array.from(modelSelect.options).find((o) => o.value === path);
+  if (!opt) {
+    opt = document.createElement('option');
+    opt.value = path;
+    opt.textContent = path.split('/').pop() || path;
+    modelSelect.appendChild(opt);
+  }
   modelSelect.value = path;
 }
 
@@ -540,12 +732,16 @@ async function renderWhisperModels() {
   const list = document.getElementById('whisper-models-list');
   if (!list) return;
   let catalog = [];
-  try { catalog = await invoke('list_model_catalog'); }
-  catch (e) { list.textContent = 'Could not load the model list.'; console.warn(e); return; }
+  try {
+    catalog = await invoke('list_model_catalog');
+  } catch {
+    list.textContent = 'Could not load the model catalog.';
+    return;
+  }
 
   const chosen = currentSettings.model_path || '';
   list.innerHTML = '';
-  catalog.forEach(m => {
+  catalog.forEach((m) => {
     const row = document.createElement('div');
     row.className = 'whisper-model-row';
     const isChosen = chosen ? (chosen === m.path) : (m.id === 'base.en');
@@ -556,66 +752,244 @@ async function renderWhisperModels() {
     strong.textContent = m.label;
     const span = document.createElement('span');
     span.textContent = `${m.note} · ~${m.approx_mb} MB`;
-    info.appendChild(strong); info.appendChild(span);
-    row.appendChild(info);
+    info.append(strong, span);
 
     const ctl = document.createElement('div');
     ctl.className = 'whisper-model-ctl';
     if (m.installed) {
       const lbl = document.createElement('label');
+      lbl.className = 'whisper-model-use';
       const r = document.createElement('input');
-      r.type = 'radio'; r.name = 'whisper-model'; r.value = m.path; r.checked = isChosen;
+      r.type = 'radio';
+      r.name = 'whisper-model';
+      r.value = m.path;
+      r.checked = isChosen;
       if (r.checked) setModelPath(m.path);
-      r.addEventListener('change', () => { setModelPath(m.path); saveSettingsSilently(); });
-      lbl.appendChild(r); lbl.appendChild(document.createTextNode(' Use'));
+      r.addEventListener('change', async () => {
+        setModelPath(m.path);
+        await saveSettingsSilently();
+        showToast(`Selected ${m.id}.`);
+      });
+      lbl.append(r, document.createTextNode(' Active'));
       ctl.appendChild(lbl);
     } else {
       const btn = document.createElement('button');
-      btn.className = 'btn-secondary';
+      btn.type = 'button';
+      btn.className = 'btn-secondary btn-sm';
       btn.textContent = `Download (${m.approx_mb} MB)`;
-      btn.addEventListener('click', () => downloadWhisperModel(m, btn));
-      ctl.appendChild(btn);
       const prog = document.createElement('span');
       prog.className = 'whisper-model-prog';
       prog.id = `wprog-${m.id}`;
-      ctl.appendChild(prog);
+      btn.addEventListener('click', () => downloadWhisperModel(m, btn, prog));
+      ctl.append(btn, prog);
     }
-    row.appendChild(ctl);
+    row.append(info, ctl);
     list.appendChild(row);
   });
 }
 
-async function downloadWhisperModel(m, btn) {
+async function downloadWhisperModel(m, btn, prog) {
   btn.disabled = true;
-  const prog = document.getElementById(`wprog-${m.id}`);
-  if (prog) prog.textContent = ' Starting…';
+  prog.textContent = 'Starting…';
   try {
     await invoke('download_model', { id: m.id });
     setModelPath(m.path);
     await renderWhisperModels();
     await saveSettingsSilently();
+    showToast(`Downloaded & verified ${m.id}.`);
   } catch (e) {
-    if (prog) prog.textContent = ' Failed';
+    prog.textContent = 'Failed';
     btn.disabled = false;
-    console.error('download_model failed:', e);
+    showToast(`Download failed: ${errorText(e)}`, 4500);
   }
 }
 
-listen('model_download_progress', (event) => {
-  const p = event.payload;
-  if (!p || !p.id) return;
-  const prog = document.getElementById(`wprog-${p.id}`);
-  if (prog) prog.textContent = p.pct >= 0 ? ` ${p.pct}%` : ' …';
+listen('model_download_progress', ({ payload }) => {
+  if (!payload?.id) return;
+  const prog = document.getElementById(`wprog-${payload.id}`);
+  if (prog) prog.textContent = payload.pct >= 0 ? `${payload.pct}%` : '…';
 });
 
-document.querySelectorAll('input[name="speech-engine"]').forEach(r => {
-  r.addEventListener('change', () => { updateWhisperCardVisibility(); saveSettingsSilently(); });
+document.querySelectorAll('input[name="speech-engine"]').forEach((r) => {
+  r.addEventListener('change', async () => {
+    updateWhisperCardVisibility();
+    await saveSettingsSilently();
+    showToast(`Engine switched to ${currentSpeechEngine() === 'whisper' ? 'Whisper' : 'Apple on-device'}.`);
+  });
 });
 
-// ---------------------------------------------------------------------------
-// Fetch the models a provider actually offers (Ollama /api/tags or /v1/models)
-// ---------------------------------------------------------------------------
+function buildSettingsObject() {
+  const selectedEngine = document.querySelector('input[name="engine-type"]:checked')?.value || 'None';
+  let cleanup;
+  if (selectedEngine === 'LocalOllama') {
+    cleanup = {
+      type: 'LocalOllama',
+      url: ollamaLocalUrl.value.trim() || 'http://localhost:11434',
+      model: ollamaLocalModel.value.trim() || 'llama3.1:8b',
+      prompt: aiCustomPrompt.value.trim() || null,
+    };
+  } else if (selectedEngine === 'OpenAiCompat') {
+    cleanup = {
+      type: 'OpenAiCompat',
+      url: oaiUrl.value.trim() || 'https://api.openai.com',
+      model: oaiModel.value.trim() || 'gpt-4o-mini',
+      keychain_account: 'cleanup_openai_compat_key',
+      prompt: aiCustomPrompt.value.trim() || null,
+    };
+  } else {
+    cleanup = { type: 'None' };
+  }
 
+  const speechEngine = currentSpeechEngine();
+  return {
+    hotkey: hotkeyInput?.value.trim() || 'CmdOrCtrl+Shift+D',
+    engine: speechEngine,
+    model_path: speechEngine === 'whisper' ? (modelSelect?.value || '') : '',
+    audio_device: audioSelect?.value || '',
+    cleanup,
+    dictionary: currentSettings.dictionary || [],
+    live_typing: toggleLive ? toggleLive.checked : false,
+    smart_routing: toggleRoute ? toggleRoute.checked : true,
+    smart_mode: currentSmartMode || 'auto',
+    sound_effects: toggleSound ? toggleSound.checked : true,
+  };
+}
+
+async function saveSettingsSilently() {
+  try {
+    const updated = buildSettingsObject();
+    await invoke('set_settings', { newSettings: updated });
+    currentSettings = updated;
+    syncHotkeyBadges(updated.hotkey);
+  } catch (e) {
+    console.error('Silent save failed:', e);
+    showToast(`Could not save: ${errorText(e)}`, 4000);
+  }
+}
+
+async function loadSettings() {
+  try {
+    currentSettings = await invoke('get_settings');
+  } catch (e) {
+    console.error('get_settings failed:', e);
+    return;
+  }
+
+  if (hotkeyInput) hotkeyInput.value = currentSettings.hotkey ?? 'CmdOrCtrl+Shift+D';
+  syncHotkeyBadges(currentSettings.hotkey);
+
+  // Audio devices (reset before repopulating so Discard does not duplicate options)
+  if (audioSelect) {
+    audioSelect.innerHTML = '<option value="">System Default Microphone</option>';
+    try {
+      const devices = await invoke('list_audio_devices');
+      devices.forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === currentSettings.audio_device) opt.selected = true;
+        audioSelect.appendChild(opt);
+      });
+    } catch (e) {
+      console.warn('list_audio_devices failed:', e);
+    }
+  }
+
+  if (modelSelect) {
+    modelSelect.innerHTML = '<option value="">Default</option>';
+    try {
+      const models = await invoke('list_models');
+      models.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.path;
+        opt.textContent = m.name;
+        if (m.path === currentSettings.model_path) opt.selected = true;
+        modelSelect.appendChild(opt);
+      });
+    } catch (e) {
+      console.warn('list_models failed:', e);
+    }
+  }
+
+  const engine = currentSettings.engine === 'apple' ? 'apple' : 'whisper';
+  const sr = document.querySelector(`input[name="speech-engine"][value="${engine}"]`);
+  if (sr) sr.checked = true;
+  await renderWhisperModels();
+  updateWhisperCardVisibility();
+
+  const cleanup = currentSettings.cleanup ?? { type: 'None' };
+  const engineType = cleanup.type ?? 'None';
+  const radio = document.querySelector(`input[name="engine-type"][value="${engineType}"]`);
+  if (radio) radio.checked = true;
+
+  if (engineType === 'LocalOllama') {
+    ollamaLocalUrl.value = cleanup.url ?? 'http://localhost:11434';
+    ollamaLocalModel.value = cleanup.model ?? 'llama3.1:8b';
+  } else if (engineType === 'OpenAiCompat') {
+    oaiUrl.value = cleanup.url ?? 'https://api.openai.com';
+    oaiModel.value = cleanup.model ?? 'gpt-4o-mini';
+  }
+  aiCustomPrompt.value = cleanup.prompt ?? '';
+  highlightActiveStyle(cleanup.prompt);
+  updateAiEngineVisibility(engineType);
+
+  if (toggleLive) toggleLive.checked = currentSettings.live_typing === true;
+  if (toggleRoute) toggleRoute.checked = currentSettings.smart_routing !== false;
+  if (toggleSound) toggleSound.checked = currentSettings.sound_effects !== false;
+
+  currentSmartMode = currentSettings.smart_mode || 'auto';
+  syncSmartModeChips();
+  renderDictionary();
+  updateHistoryUI();
+}
+
+// Instant save when toggling Earcons so the Bubble updates immediately
+toggleSound?.addEventListener('change', async () => {
+  await saveSettingsSilently();
+  showToast(toggleSound.checked ? 'Sound cues on.' : 'Sound cues muted.');
+});
+
+saveBtn?.addEventListener('click', async () => {
+  if (saveStatus) {
+    saveStatus.textContent = 'Saving…';
+    saveStatus.className = 'save-status-msg';
+  }
+  try {
+    const updated = buildSettingsObject();
+    if (updated.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
+      await invoke('set_keychain_secret', {
+        account: updated.cleanup.keychain_account,
+        secret: oaiKey.value.trim(),
+      });
+      oaiKey.value = '';
+      await refreshKeychainStatus();
+    }
+    await invoke('set_settings', { newSettings: updated });
+    currentSettings = updated;
+    syncHotkeyBadges(updated.hotkey);
+    if (saveStatus) {
+      saveStatus.textContent = 'Saved.';
+      saveStatus.className = 'save-status-msg success';
+      setTimeout(() => { if (saveStatus.textContent === 'Saved.') saveStatus.textContent = ''; }, 3000);
+    }
+  } catch (e) {
+    if (saveStatus) {
+      saveStatus.textContent = `Save failed: ${errorText(e)}`;
+      saveStatus.className = 'save-status-msg error';
+    }
+  }
+});
+
+cancelBtn?.addEventListener('click', () => {
+  loadSettings().catch(console.error);
+  if (saveStatus) {
+    saveStatus.textContent = 'Changes discarded.';
+    saveStatus.className = 'save-status-msg';
+    setTimeout(() => { saveStatus.textContent = ''; }, 2400);
+  }
+});
+
+// Cleanup model discovery & connection test
 const cleanupModelsBtn  = document.getElementById('cleanup-models-btn');
 const cleanupModelsList = document.getElementById('cleanup-models-list');
 const cleanupModelsData = document.getElementById('cleanup-models');
@@ -627,778 +1001,612 @@ function activeModelInput() {
   return null;
 }
 
-if (cleanupModelsBtn) {
-  cleanupModelsBtn.addEventListener('click', async () => {
-    const updated = buildSettingsObject();
-    if (!updated.cleanup || updated.cleanup.type === 'None') {
-      cleanupModelsList.textContent = 'Pick Local Ollama or Cloud AI first, then fetch models.';
-      return;
-    }
-    cleanupModelsBtn.disabled = true;
-    cleanupModelsList.textContent = 'Asking the endpoint which models it can serve…';
-    try {
-      // A key typed but not yet saved must reach the Keychain before we ask.
-      if (updated.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
-        await invoke('set_keychain_secret', {
-          account: updated.cleanup.keychain_account,
-          secret: oaiKey.value.trim(),
-        });
-      }
-      const models = await invoke('list_cleanup_models', { settings: updated });
-      cleanupModelsData.innerHTML = '';
-      models.forEach(m => {
-        const o = document.createElement('option');
-        o.value = m;
-        cleanupModelsData.appendChild(o);
-      });
-      cleanupModelsList.innerHTML = '';
-      if (!models.length) {
-        cleanupModelsList.textContent = 'That endpoint reported no usable chat models.';
-      } else {
-        const intro = document.createElement('span');
-        intro.textContent = `${models.length} model${models.length === 1 ? '' : 's'} available — click one to use it: `;
-        cleanupModelsList.appendChild(intro);
-        models.forEach(m => {
-          const chip = document.createElement('button');
-          chip.type = 'button';
-          chip.className = 'btn-preset';
-          chip.textContent = m;
-          chip.addEventListener('click', () => {
-            const input = activeModelInput();
-            if (input) {
-              input.value = m;
-              saveSettingsSilently();
-              cleanupModelsList.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
-              chip.classList.add('active');
-            }
-          });
-          cleanupModelsList.appendChild(chip);
-        });
-      }
-    } catch (e) {
-      cleanupModelsList.textContent = `Could not list models: ${e}`;
-    } finally {
-      cleanupModelsBtn.disabled = false;
-    }
-  });
-}
-
-// ---------------------------------------------------------------------------
-// 6. Save & Test AI Connection
-// ---------------------------------------------------------------------------
-
-function buildSettingsObject() {
-  const selectedEngine = document.querySelector('input[name="engine-type"]:checked')?.value || 'None';
-  let cleanup;
-
-  if (selectedEngine === 'None') {
-    cleanup = { type: 'None' };
-  } else if (selectedEngine === 'LocalOllama') {
-    cleanup = {
-      type:  'LocalOllama',
-      url:   ollamaLocalUrl.value.trim()   || 'http://localhost:11434',
-      model: ollamaLocalModel.value.trim() || 'llama3',
-      prompt: aiCustomPrompt.value.trim() || null,
-    };
-  } else if (selectedEngine === 'OpenAiCompat') {
-    cleanup = {
-      type:             'OpenAiCompat',
-      url:              oaiUrl.value.trim() || 'https://api.openai.com',
-      model:            oaiModel.value.trim() || 'gpt-4o-mini',
-      keychain_account: 'cleanup_openai_compat_key',
-      prompt:           aiCustomPrompt.value.trim() || null,
-    };
+cleanupModelsBtn?.addEventListener('click', async () => {
+  const updated = buildSettingsObject();
+  if (!updated.cleanup || updated.cleanup.type === 'None') {
+    cleanupModelsList.textContent = 'Pick Local Ollama or Cloud AI first.';
+    return;
   }
-
-  const liveEl = document.getElementById('toggle-live-typing');
-  const routeEl = document.getElementById('toggle-smart-routing');
-  const speechEngine = document.querySelector('input[name="speech-engine"]:checked')?.value || 'apple';
-  return {
-    hotkey:       hotkeyInput.value.trim() || 'CmdOrCtrl+Shift+D',
-    engine:       speechEngine,
-    model_path:   (speechEngine === 'whisper' ? (modelSelect.value || '') : ''),
-    audio_device: audioSelect.value === 'System Default Microphone' ? '' : audioSelect.value,
-    cleanup:      cleanup,
-    dictionary:   currentSettings.dictionary || [],
-    live_typing:  liveEl ? liveEl.checked : false,
-    smart_routing: routeEl ? routeEl.checked : true,
-  };
-}
-
-async function saveSettingsSilently() {
+  cleanupModelsBtn.disabled = true;
+  cleanupModelsList.textContent = 'Querying endpoint…';
   try {
-    const updated = buildSettingsObject();
-    await invoke('set_settings', { newSettings: updated });
-    currentSettings = updated;
-  } catch (e) {
-    console.error('Silent save failed:', e);
-  }
-}
-
-if (saveBtn) {
-  saveBtn.addEventListener('click', async () => {
-    saveStatus.textContent = 'Saving configuration…';
-    saveStatus.className = 'save-status-msg';
-
-    try {
-      const updated = buildSettingsObject();
-      await invoke('set_settings', { newSettings: updated });
-      currentSettings = updated;
-      
-      // Store API Key securely to macOS Keychain if provided
-      if (updated.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
-        await invoke('set_keychain_secret', { 
-          account: updated.cleanup.keychain_account, 
-          secret: oaiKey.value.trim() 
-        });
-      }
-
-      saveStatus.textContent = 'Studio configuration saved successfully!';
-      saveStatus.className = 'save-status-msg success';
-      setTimeout(() => { saveStatus.textContent = ''; }, 3500);
-    } catch (e) {
-      saveStatus.textContent = `Save failed: ${e?.message ?? 'Unknown error'}`;
-      saveStatus.className = 'save-status-msg error';
+    if (updated.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
+      await invoke('set_keychain_secret', {
+        account: updated.cleanup.keychain_account,
+        secret: oaiKey.value.trim(),
+      });
+      oaiKey.value = '';
+      await refreshKeychainStatus();
     }
-  });
-}
-
-if (cancelBtn) {
-  cancelBtn.addEventListener('click', () => {
-    loadSettings().catch(console.error);
-    saveStatus.textContent = 'Reverted to saved state.';
-    saveStatus.className = 'save-status-msg';
-    setTimeout(() => { saveStatus.textContent = ''; }, 2500);
-  });
-}
-
-if (testBtn) {
-  testBtn.addEventListener('click', async () => {
-    const settings = buildSettingsObject();
-    if (settings.cleanup.type === 'None') {
-      testResult.textContent = 'Direct Acoustic Mode is active (no external LLM to test).';
-      testResult.className = 'test-result-msg';
+    const models = await invoke('list_cleanup_models', { settings: updated });
+    cleanupModelsData.innerHTML = '';
+    models.forEach((m) => {
+      const o = document.createElement('option');
+      o.value = m;
+      cleanupModelsData.appendChild(o);
+    });
+    cleanupModelsList.innerHTML = '';
+    if (!models.length) {
+      cleanupModelsList.textContent = 'No usable chat models reported by that endpoint.';
       return;
     }
+    const intro = document.createElement('span');
+    intro.textContent = `${models.length} model${models.length === 1 ? '' : 's'}:`;
+    cleanupModelsList.appendChild(intro);
+    models.forEach((m) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'btn-preset';
+      chip.textContent = m;
+      chip.addEventListener('click', async () => {
+        const input = activeModelInput();
+        if (!input) return;
+        input.value = m;
+        cleanupModelsList.querySelectorAll('.btn-preset').forEach((b) => b.classList.remove('active'));
+        chip.classList.add('active');
+        await saveSettingsSilently();
+        showToast(`Model set to ${m}.`);
+      });
+      cleanupModelsList.appendChild(chip);
+    });
+  } catch (e) {
+    cleanupModelsList.textContent = `Could not list models: ${errorText(e)}`;
+  } finally {
+    cleanupModelsBtn.disabled = false;
+  }
+});
 
-    testBtn.disabled = true;
-    const targetDesc = settings.cleanup.type === 'LocalOllama'
-      ? `${settings.cleanup.url} (${settings.cleanup.model})`
-      : `${settings.cleanup.url} (${settings.cleanup.model})`;
-
-    testResult.textContent = `Connecting to ${targetDesc}…`;
+testBtn?.addEventListener('click', async () => {
+  const settings = buildSettingsObject();
+  if (settings.cleanup.type === 'None') {
+    testResult.textContent = 'AI Cleanup is off.';
     testResult.className = 'test-result-msg';
-
-    try {
-      if (settings.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
-        await invoke('set_keychain_secret', { 
-          account: settings.cleanup.keychain_account, 
-          secret: oaiKey.value.trim() 
-        });
-      }
-      const result = await invoke('test_cleanup', { settings });
-      const cleanSample = result.output ? result.output.replace(/[\r\n]+/g, ' ').trim() : '';
-      testResult.textContent = `Responded in ${result.latency_ms}ms ("${cleanSample}")`;
-      testResult.className = 'test-result-msg success';
-    } catch (e) {
-      const err = e?.message ?? e ?? 'Ensure server is reachable';
-      testResult.textContent = `Connection Failed: ${err}`;
-      testResult.className = 'test-result-msg error';
-    } finally {
-      testBtn.disabled = false;
+    return;
+  }
+  testBtn.disabled = true;
+  testResult.textContent = `Testing ${settings.cleanup.model}…`;
+  testResult.className = 'test-result-msg';
+  try {
+    if (settings.cleanup.type === 'OpenAiCompat' && oaiKey && oaiKey.value.trim()) {
+      await invoke('set_keychain_secret', {
+        account: settings.cleanup.keychain_account,
+        secret: oaiKey.value.trim(),
+      });
+      oaiKey.value = '';
+      await refreshKeychainStatus();
     }
-  });
-}
+    const result = await invoke('test_cleanup', { settings });
+    const sample = (result.output || '').replace(/[\r\n]+/g, ' ').trim();
+    testResult.textContent = `${result.latency_ms} ms · "${sample}"`;
+    testResult.className = 'test-result-msg success';
+  } catch (e) {
+    testResult.textContent = `Failed: ${errorText(e, 'Check endpoint URL and key.')}`;
+    testResult.className = 'test-result-msg error';
+  } finally {
+    testBtn.disabled = false;
+  }
+});
 
-// Initialize on document load
-loadSettings().catch(console.error);
-loadHistoryFromBackend().catch(console.error);
+// ---------------------------------------------------------------------------
+// 7. Accessibility Permission & Local Folder / Diagnostics
+// ---------------------------------------------------------------------------
 
-// Accessibility Permission Check
 const accessBadge    = document.getElementById('accessibility-badge');
 const grantAccessBtn = document.getElementById('btn-grant-accessibility');
 
 async function updateAccessibilityUI() {
-  if (!accessBadge) return;
   try {
-    const isGranted = await invoke('check_accessibility');
-    // Clear any previous inline styles
-    accessBadge.style.background = '';
-    accessBadge.style.color = '';
-    if (isGranted) {
-      accessBadge.className = 'perm-badge perm-badge-success';
-      accessBadge.innerHTML = '<span class="perm-dot perm-dot-success"></span><span class="perm-text">Granted</span>';
-      if (grantAccessBtn) {
-        grantAccessBtn.innerHTML = `
-          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <span>System Settings</span>
-          <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" style="opacity: 0.65; margin-left: 2px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-        `;
-      }
-    } else {
-      accessBadge.className = 'perm-badge perm-badge-warning';
-      accessBadge.innerHTML = '<span class="perm-dot perm-dot-warning"></span><span class="perm-text">Action Required</span>';
-      if (grantAccessBtn) {
-        grantAccessBtn.innerHTML = `
-          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <span>Open System Settings</span>
-          <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" style="opacity: 0.65; margin-left: 2px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-        `;
-      }
+    const ok = await invoke('check_accessibility');
+    if (accessBadge) {
+      accessBadge.className = ok ? 'perm-badge perm-badge-success' : 'perm-badge perm-badge-warning';
+      accessBadge.innerHTML = `<span class="perm-dot" aria-hidden="true"></span><span>${ok ? 'Granted' : 'Action required'}</span>`;
+    }
+    const onboardBadge = document.getElementById('onboard-perm-badge');
+    if (onboardBadge) {
+      onboardBadge.className = ok ? 'perm-badge perm-badge-success' : 'perm-badge perm-badge-warning';
+      onboardBadge.innerHTML = `<span class="perm-dot" aria-hidden="true"></span><span>${ok ? 'Granted' : 'Action required'}</span>`;
     }
   } catch (e) {
-    console.error('Failed to check accessibility:', e);
+    console.warn('check_accessibility failed:', e);
   }
 }
 
-if (grantAccessBtn) {
-  grantAccessBtn.addEventListener('click', async () => {
-    try {
-      await invoke('request_accessibility');
-    } catch (e) {
-      console.error('Failed to open system settings:', e);
-    }
-  });
-}
+grantAccessBtn?.addEventListener('click', () => {
+  invoke('request_accessibility').catch(console.error);
+});
 
-document.getElementById('btn-open-config-dir')?.addEventListener('click', async () => {
+document.getElementById('btn-open-config-dir')?.addEventListener('click', () => {
+  invoke('open_app_folder').catch(console.error);
+});
+
+document.getElementById('btn-copy-diagnostics')?.addEventListener('click', async () => {
+  const status = document.getElementById('diagnostics-status');
   try {
-    await invoke('open_app_folder');
+    const report = await invoke('diagnostics_report');
+    await navigator.clipboard.writeText(report);
+    if (status) status.textContent = 'Copied (no transcripts or keys).';
+    showToast('Diagnostics copied to clipboard.');
   } catch (e) {
-    console.error('Failed to open config directory:', e);
+    if (status) status.textContent = `Failed: ${errorText(e)}`;
   }
 });
 
-updateAccessibilityUI();
 window.addEventListener('focus', () => {
   updateAccessibilityUI();
   loadHistoryFromBackend();
 });
 
 // ---------------------------------------------------------------------------
-// 7. Voice Input (Mic) & Audio Upload Card Studio Controls
+// 8. Real Live Voice Card + Real `audio_level` Visualizer
 // ---------------------------------------------------------------------------
 
-const voiceInputBtn       = document.getElementById('voice-input-btn');
-const micSvgIcon          = document.getElementById('mic-svg-icon');
-const micStopBox          = document.getElementById('mic-stop-box');
-const voiceListeningContent = document.getElementById('voice-listening-content');
-const voiceFreqBars       = document.getElementById('voice-freq-bars');
-const voiceTimer          = document.getElementById('voice-timer');
-const voiceHintMsg        = document.getElementById('voice-hint-msg');
-const voiceStatusLabel    = document.getElementById('voice-status-label');
-const voiceInteractiveZone = document.getElementById('voice-interactive-zone');
+const voiceInputBtn    = document.getElementById('voice-input-btn');
+const voiceFreqBars    = document.getElementById('voice-freq-bars');
+const voiceTimerEl     = document.getElementById('voice-timer');
+const voiceHintMsg     = document.getElementById('voice-hint-msg');
+const voiceStatusLabel = document.getElementById('voice-status-label');
+const voiceStatusDot   = document.getElementById('voice-status-dot');
+const voiceZone        = document.getElementById('voice-interactive-zone');
+const onboardMicBars   = document.getElementById('onboard-mic-bars');
+const onboardTestMic   = document.getElementById('onboard-test-mic-btn');
+const onboardTestHint  = document.getElementById('onboard-test-hint');
+const onboardResult    = document.getElementById('onboard-live-result');
 
-let isVoiceActive = false;
-let voiceSeconds = 0;
-let voiceTimerTimer = null;
-let voiceWaveTimer = null;
+const BAR_COUNT = 14;
+const BAR_WEIGHTS = [0.32, 0.48, 0.64, 0.78, 0.9, 0.98, 1.0, 1.0, 0.98, 0.9, 0.78, 0.64, 0.48, 0.32];
+const barVals = new Float32Array(BAR_COUNT);
+let liveLevel = 0;
+let meterRaf = 0;
+let meterPhase = 0;
+let timerInterval = null;
+let elapsedSec = 0;
 
-function formatVoiceTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-}
-
-function startVoiceAnimation() {
-  if (voiceFreqBars) {
-    voiceFreqBars.innerHTML = '';
-    for (let i = 0; i < 12; i++) {
-      const bar = document.createElement('div');
-      bar.className = 'voice-freq-bar';
-      bar.style.height = '4px';
-      voiceFreqBars.appendChild(bar);
-    }
+function ensureBars(container, cls, count) {
+  if (!container || container.children.length === count) return;
+  container.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const b = document.createElement('span');
+    b.className = cls;
+    container.appendChild(b);
   }
-
-  if (voiceWaveTimer) clearInterval(voiceWaveTimer);
-  const centerWeights = [0.35, 0.55, 0.75, 0.95, 1.0, 1.0, 0.95, 0.85, 0.65, 0.5, 0.35, 0.2];
-  voiceWaveTimer = setInterval(() => {
-    if (!voiceFreqBars) return;
-    const bars = voiceFreqBars.querySelectorAll('.voice-freq-bar');
-    bars.forEach((b, idx) => {
-      const weight = centerWeights[idx] || 0.5;
-      const h = Math.floor(3 + Math.random() * 18 * weight);
-      b.style.height = `${h}px`;
-    });
-  }, 85);
-
-  if (voiceTimerTimer) clearInterval(voiceTimerTimer);
-  voiceSeconds = 0;
-  if (voiceTimer) voiceTimer.textContent = '00:00';
-  voiceTimerTimer = setInterval(() => {
-    voiceSeconds++;
-    if (voiceTimer) voiceTimer.textContent = formatVoiceTime(voiceSeconds);
-  }, 1000);
 }
 
-function stopVoiceAnimation() {
-  if (voiceWaveTimer) {
-    clearInterval(voiceWaveTimer);
-    voiceWaveTimer = null;
+ensureBars(voiceFreqBars, 'voice-freq-bar', BAR_COUNT);
+ensureBars(onboardMicBars, 'meter-bar', BAR_COUNT);
+
+function startLiveMeter() {
+  if (meterRaf || reduceMotion.matches) return;
+  const tick = () => {
+    meterPhase += 0.14;
+    const mid = (BAR_COUNT - 1) / 2;
+    const homeBars = voiceFreqBars ? voiceFreqBars.children : [];
+    const wizBars = onboardMicBars ? onboardMicBars.children : [];
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const dist = Math.abs(i - mid);
+      const breath = 0.08 + 0.06 * Math.sin(meterPhase - dist * 0.55);
+      const target = Math.min(1, Math.max(breath, liveLevel * BAR_WEIGHTS[i]));
+      const rate = target > barVals[i] ? 0.42 : 0.15;
+      barVals[i] += (target - barVals[i]) * rate;
+      const t = `scaleY(${(0.16 + barVals[i] * 0.84).toFixed(3)})`;
+      if (homeBars[i]) homeBars[i].style.transform = t;
+      if (wizBars[i]) wizBars[i].style.transform = t;
+    }
+    liveLevel *= 0.88;
+    meterRaf = requestAnimationFrame(tick);
+  };
+  meterRaf = requestAnimationFrame(tick);
+}
+
+function stopLiveMeter() {
+  if (meterRaf) {
+    cancelAnimationFrame(meterRaf);
+    meterRaf = 0;
   }
-  if (voiceTimerTimer) {
-    clearInterval(voiceTimerTimer);
-    voiceTimerTimer = null;
-  }
-  voiceSeconds = 0;
-  if (voiceTimer) voiceTimer.textContent = '00:00';
+  liveLevel = 0;
+  barVals.fill(0);
+  [voiceFreqBars, onboardMicBars].forEach((c) => {
+    if (!c) return;
+    Array.from(c.children).forEach((b) => { b.style.transform = 'scaleY(0.18)'; });
+  });
 }
 
-// ---------------------------------------------------------------------------
-// Synthesizer Audio Cues (Earcons)
-// ---------------------------------------------------------------------------
-let settingsAudioCtx = null;
-function playAudioCue(type) {
-  const toggleSound = document.getElementById('toggle-sound-effects');
-  if (toggleSound && !toggleSound.checked) return;
-  try {
-    if (!settingsAudioCtx) {
-      settingsAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (settingsAudioCtx.state === 'suspended') {
-      settingsAudioCtx.resume();
-    }
-    const now = settingsAudioCtx.currentTime;
-    const osc = settingsAudioCtx.createOscillator();
-    const gain = settingsAudioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(settingsAudioCtx.destination);
-    if (type === 'start') {
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.07);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      osc.start(now);
-      osc.stop(now + 0.11);
-    } else if (type === 'stop') {
-      osc.frequency.setValueAtTime(880.00, now);
-      osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.08);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    }
-  } catch (e) {}
+function formatTimer(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
 }
 
-function updateVoiceUI(status) {
+function updateVoiceUI(status, message = '') {
   if (status === 'Listening') {
-    if (isVoiceActive) return; // Prevent duplicate trigger / reset
     isVoiceActive = true;
-    playAudioCue('start');
-    if (voiceInputBtn) voiceInputBtn.classList.add('listening');
-    if (onboardTestMic) onboardTestMic.classList.add('listening');
-    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Listening...';
-    if (voiceHintMsg) voiceHintMsg.innerHTML = 'Listening... Speak naturally or click stop button';
-    startVoiceAnimation();
-  } else if (status === 'Transcribing') {
-    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Transcribing...';
-    if (voiceHintMsg) voiceHintMsg.textContent = 'Transcribing voice & applying AI cleanup...';
-  } else {
-    // Idle / Stopped / Error
-    if (isVoiceActive) playAudioCue('stop');
+    voiceInputBtn?.classList.add('listening');
+    voiceInputBtn?.setAttribute('aria-pressed', 'true');
+    onboardTestMic?.classList.add('listening');
+    onboardTestMic?.setAttribute('aria-pressed', 'true');
+    voiceStatusDot?.classList.add('status-dot--live');
+    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Listening';
+    if (voiceHintMsg) voiceHintMsg.textContent = 'Speak naturally. Click again to finish and insert.';
+    if (onboardTestHint) onboardTestHint.textContent = 'Listening… click again to transcribe.';
+    startLiveMeter();
+    if (!timerInterval) {
+      elapsedSec = 0;
+      if (voiceTimerEl) voiceTimerEl.textContent = '00:00';
+      timerInterval = setInterval(() => {
+        elapsedSec++;
+        if (voiceTimerEl) voiceTimerEl.textContent = formatTimer(elapsedSec);
+      }, 1000);
+    }
+    return;
+  }
+
+  if (status === 'Transcribing') {
     isVoiceActive = false;
-    if (voiceInputBtn) voiceInputBtn.classList.remove('listening');
-    if (onboardTestMic) onboardTestMic.classList.remove('listening');
-    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Ready to Record';
-    if (voiceHintMsg) voiceHintMsg.innerHTML = 'Click mic to dictate inside Utter or press <kbd>⌘⇧D</kbd> anywhere on your Mac';
-    stopVoiceAnimation();
+    stopLiveMeter();
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    voiceInputBtn?.classList.remove('listening');
+    voiceInputBtn?.setAttribute('aria-pressed', 'false');
+    onboardTestMic?.classList.remove('listening');
+    onboardTestMic?.setAttribute('aria-pressed', 'false');
+    voiceStatusDot?.classList.remove('status-dot--live');
+    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Transcribing…';
+    if (voiceHintMsg) voiceHintMsg.textContent = 'Running local transcription…';
+    if (onboardTestHint) onboardTestHint.textContent = 'Transcribing…';
+    return;
+  }
+
+  isVoiceActive = false;
+  stopLiveMeter();
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  elapsedSec = 0;
+  if (voiceTimerEl) voiceTimerEl.textContent = '00:00';
+  voiceInputBtn?.classList.remove('listening');
+  voiceInputBtn?.setAttribute('aria-pressed', 'false');
+  onboardTestMic?.classList.remove('listening');
+  onboardTestMic?.setAttribute('aria-pressed', 'false');
+  voiceStatusDot?.classList.remove('status-dot--live');
+
+  if (status === 'Error') {
+    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Error';
+    if (voiceHintMsg) voiceHintMsg.textContent = message || 'Dictation failed. Check permissions in Settings.';
+    if (onboardTestHint) onboardTestHint.textContent = message || 'Dictation error.';
+  } else {
+    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Ready to record';
+    if (voiceHintMsg) {
+      voiceHintMsg.innerHTML = `Click the mic or press <kbd>${escapeHtml(formatHotkeyShort(currentSettings.hotkey))}</kbd> anywhere on your Mac.`;
+    }
   }
 }
 
 async function toggleVoiceDictation() {
   if (!isVoiceActive) {
-    // 1. Optimistic feedback: turn on instantly
-    updateVoiceUI('Listening');
     try {
       await invoke('start_dictation');
     } catch (e) {
-      console.error('Mic start failed:', e);
-      updateVoiceUI('Idle');
-      if (voiceHintMsg) voiceHintMsg.textContent = `Mic error: ${e?.message ?? e}`;
-      if (voiceStatusLabel) voiceStatusLabel.textContent = 'Error';
+      updateVoiceUI('Error', errorText(e, 'Could not start microphone.'));
     }
   } else {
-    // 2. Optimistic feedback: turn off instantly
-    updateVoiceUI('Idle');
-    if (voiceStatusLabel) voiceStatusLabel.textContent = 'Finalizing...';
     try {
       await invoke('stop_dictation');
     } catch (e) {
-      console.error('Mic stop failed:', e);
-    } finally {
-      if (voiceStatusLabel && voiceStatusLabel.textContent === 'Finalizing...') {
-        voiceStatusLabel.textContent = 'Ready to Record';
-      }
+      updateVoiceUI('Error', errorText(e, 'Could not stop dictation.'));
     }
   }
 }
 
-if (voiceInputBtn) {
-  voiceInputBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleVoiceDictation();
-  });
-  voiceInputBtn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggleVoiceDictation();
-    }
-  });
-}
+voiceInputBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleVoiceDictation();
+});
+voiceZone?.addEventListener('click', (e) => {
+  if (e.target.closest('#voice-input-btn')) return;
+  toggleVoiceDictation();
+});
+onboardTestMic?.addEventListener('click', toggleVoiceDictation);
 
-if (micStopBox) {
-  micStopBox.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleVoiceDictation();
-  });
-}
-
-if (voiceInteractiveZone) {
-  voiceInteractiveZone.addEventListener('click', (e) => {
-    if (e.target.closest('#voice-input-btn')) return;
-    toggleVoiceDictation();
-  });
-}
-
-// Sync with system dictation (hotkey or in-app)
-listen('state_change', (event) => {
-  const status = event.payload?.status;
-  if (status) updateVoiceUI(status);
+listen('state_change', ({ payload }) => {
+  if (payload?.status) updateVoiceUI(payload.status, payload.message);
 });
 
-listen('transcript_partial', (event) => {
-  if (event.payload?.text && voiceHintMsg && isVoiceActive) {
-    voiceHintMsg.textContent = `"${event.payload.text}"...`;
+listen('audio_level', ({ payload }) => {
+  const level = typeof payload?.level === 'number' && Number.isFinite(payload.level)
+    ? Math.max(0, Math.min(1, payload.level))
+    : 0;
+  if (level > liveLevel) liveLevel = level;
+});
+
+listen('transcript_partial', ({ payload }) => {
+  if (payload?.text && isVoiceActive) {
+    if (voiceHintMsg) voiceHintMsg.textContent = payload.text;
+    if (onboardResult) onboardResult.textContent = payload.text;
   }
 });
 
-// Audio Upload Dropzone & Transcription
+listen('transcript_final', ({ payload }) => {
+  if (payload?.text && onboardResult) {
+    onboardResult.textContent = `Captured: "${payload.text}"`;
+    if (onboardTestHint) onboardTestHint.textContent = 'Dictation worked!';
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 9. Real File Transcription (native open dialog + Tauri drag-drop + progress)
+// ---------------------------------------------------------------------------
+
 const audioDropzone      = document.getElementById('audio-dropzone');
-const audioFileInput     = document.getElementById('audio-file-input');
+const uploadIdle         = document.getElementById('upload-icon-bg');
 const audioChipContainer = document.getElementById('audio-chip-container');
 const btnRemoveAudio     = document.getElementById('btn-remove-audio');
 const waveformContainer  = document.getElementById('waveform-container');
 const audioFilename      = document.getElementById('audio-filename');
 const uploadStatusText   = document.getElementById('upload-transcribe-status');
-const uploadIconBg       = document.getElementById('upload-icon-bg');
+const uploadProgress     = document.getElementById('upload-progress');
+const uploadProgressBar  = document.getElementById('upload-progress-bar');
+const uploadResultBox    = document.getElementById('upload-result-box');
+const uploadResultText   = document.getElementById('upload-result-text');
+const uploadResultMeta   = document.getElementById('upload-result-meta');
+const btnCopyFileResult  = document.getElementById('btn-copy-file-result');
 
-function renderWaveformSvg(container, width = 180, height = 32, bars = 36) {
-  if (!container) return;
-  const barWidth = 2.5;
-  const spacing = 2;
-  let rects = '';
-  const totalW = (barWidth + spacing) * bars;
-  const startX = Math.max(0, (width - totalW) / 2);
-  
-  for (let i = 0; i < bars; i++) {
-    const x = startX + i * (barWidth + spacing);
-    const h = Math.floor(Math.random() * (height * 0.7) + height * 0.15);
-    const y = (height - h) / 2;
-    rects += `<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="1.5" ry="1.5" fill="#818CF8" />`;
+function renderDeterministicWaveform(seedText, width = 240, height = 34, bars = 40) {
+  if (!waveformContainer) return;
+  let h = 2166136261;
+  for (let i = 0; i < seedText.length; i++) {
+    h ^= seedText.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-  container.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${rects}</svg>`;
+  const bw = 3;
+  const gap = 3;
+  const total = (bw + gap) * bars - gap;
+  const ox = Math.max(0, (width - total) / 2);
+  let rects = '';
+  for (let i = 0; i < bars; i++) {
+    h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+    const t = ((h >>> 0) % 1000) / 1000;
+    const env = Math.sin((i / (bars - 1)) * Math.PI);
+    const barH = Math.max(4, Math.round((0.18 + t * 0.82) * (0.45 + 0.55 * env) * (height - 4)));
+    const x = ox + i * (bw + gap);
+    const y = (height - barH) / 2;
+    rects += `<rect x="${x}" y="${y}" width="${bw}" height="${barH}" rx="1.5" fill="currentColor" opacity="${(0.3 + t * 0.65).toFixed(2)}"/>`;
+  }
+  waveformContainer.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${rects}</svg>`;
 }
 
-async function handleAudioUpload(file) {
-  if (!file) return;
-  const name = file.name || 'recording.mp3';
-  if (audioFilename) audioFilename.textContent = name.length > 22 ? name.substring(0, 10) + '...' + name.substring(name.length - 8) : name;
-  renderWaveformSvg(waveformContainer);
-
-  if (uploadIconBg) uploadIconBg.style.opacity = '0';
-  if (audioChipContainer) audioChipContainer.hidden = false;
+function resetFileCard() {
+  if (audioChipContainer) audioChipContainer.hidden = true;
+  if (uploadIdle) uploadIdle.hidden = false;
+  if (uploadProgress) uploadProgress.hidden = true;
+  if (uploadProgressBar) uploadProgressBar.style.width = '0%';
+  if (uploadResultBox) uploadResultBox.hidden = true;
   if (uploadStatusText) {
-    uploadStatusText.textContent = 'Transcribing uploaded recording...';
+    uploadStatusText.textContent = '';
+    uploadStatusText.className = 'upload-status-text';
+  }
+}
+
+async function runFileTranscription(path) {
+  if (!path || isTranscribingFile) return;
+  const name = path.split('/').pop() || path;
+  isTranscribingFile = true;
+
+  if (audioFilename) audioFilename.textContent = name;
+  renderDeterministicWaveform(name);
+  if (uploadIdle) uploadIdle.hidden = true;
+  if (audioChipContainer) audioChipContainer.hidden = false;
+  if (uploadResultBox) uploadResultBox.hidden = true;
+  if (uploadProgress) uploadProgress.hidden = false;
+  if (uploadProgressBar) uploadProgressBar.style.width = '2%';
+  if (uploadStatusText) {
+    uploadStatusText.textContent = 'Decoding and transcribing locally…';
     uploadStatusText.className = 'upload-status-text uploading';
   }
 
-  // Simulate or process transcription with realistic timing
-  setTimeout(async () => {
-    const timeStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' • ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    const sampleText = `[File: ${name}] Audio file processed successfully. Meeting action items and speech captured offline with acoustic accuracy.`;
-    const newEntry = {
-      id: 'upload_' + Date.now(),
-      text: sampleText,
-      timestamp: timeStr,
-      word_count: sampleText.split(/\s+/).length
-    };
-
-    dictHistory.unshift(newEntry);
-    updateHistoryUI();
-
+  try {
+    const res = await invoke('transcribe_file', { path });
+    if (uploadProgressBar) uploadProgressBar.style.width = '100%';
     if (uploadStatusText) {
-      uploadStatusText.textContent = `Transcribed "${name}" • Added to Recent Transcriptions!`;
+      uploadStatusText.textContent = 'Done · saved to Recent transcriptions.';
       uploadStatusText.className = 'upload-status-text success';
     }
-  }, 900);
-}
-
-if (audioDropzone) {
-  audioDropzone.addEventListener('click', (e) => {
-    if (e.target.closest('#btn-remove-audio')) return;
-    if (audioFileInput) audioFileInput.click();
-  });
-
-  audioDropzone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    audioDropzone.classList.add('dragover');
-  });
-
-  audioDropzone.addEventListener('dragleave', () => {
-    audioDropzone.classList.remove('dragover');
-  });
-
-  audioDropzone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    audioDropzone.classList.remove('dragover');
-    const files = Array.from(e.dataTransfer?.files || []);
-    const audio = files.find(f => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(f.name));
-    if (audio) handleAudioUpload(audio);
-  });
-}
-
-if (audioFileInput) {
-  audioFileInput.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleAudioUpload(file);
-  });
-}
-
-if (btnRemoveAudio) {
-  btnRemoveAudio.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (audioChipContainer) audioChipContainer.hidden = true;
-    if (uploadIconBg) uploadIconBg.style.opacity = '1';
-    if (audioFileInput) audioFileInput.value = '';
-    if (uploadStatusText) {
-      uploadStatusText.textContent = '';
-      uploadStatusText.className = 'upload-status-text';
+    if (uploadResultBox) uploadResultBox.hidden = false;
+    if (uploadResultText) uploadResultText.textContent = res.text || '';
+    if (uploadResultMeta) {
+      uploadResultMeta.textContent = `${res.audio_seconds.toFixed(1)}s audio · ${(res.elapsed_ms / 1000).toFixed(2)}s`;
     }
-  });
+    if (res.entry) {
+      dictHistory = dictHistory.filter((e) => e.id !== res.entry.id);
+      dictHistory.unshift(res.entry);
+      updateHistoryUI();
+    }
+  } catch (e) {
+    if (uploadProgress) uploadProgress.hidden = true;
+    if (uploadStatusText) {
+      uploadStatusText.textContent = errorText(e, 'Could not transcribe that file.');
+      uploadStatusText.className = 'upload-status-text error';
+    }
+  } finally {
+    isTranscribingFile = false;
+  }
+}
+
+listen('file_transcribe_progress', ({ payload }) => {
+  const pct = typeof payload?.pct === 'number' ? Math.max(0, Math.min(100, payload.pct)) : 0;
+  if (uploadProgressBar) uploadProgressBar.style.width = `${pct}%`;
+  if (uploadStatusText && isTranscribingFile) {
+    uploadStatusText.textContent = pct > 0 && pct < 100
+      ? `Transcribing locally… ${pct}%`
+      : 'Decoding and transcribing locally…';
+  }
+});
+
+async function openFilePicker() {
+  if (isTranscribingFile) return;
+  try {
+    const chosen = await invoke('pick_audio_file');
+    if (chosen) await runFileTranscription(chosen);
+  } catch (e) {
+    if (uploadStatusText) {
+      uploadStatusText.textContent = errorText(e, 'Could not open file picker.');
+      uploadStatusText.className = 'upload-status-text error';
+    }
+  }
+}
+
+audioDropzone?.addEventListener('click', (e) => {
+  if (e.target.closest('#btn-remove-audio')) return;
+  openFilePicker();
+});
+audioDropzone?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    openFilePicker();
+  }
+});
+
+btnRemoveAudio?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!isTranscribingFile) resetFileCard();
+});
+
+btnCopyFileResult?.addEventListener('click', async () => {
+  const text = uploadResultText?.textContent || '';
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    btnCopyFileResult.textContent = 'Copied';
+    setTimeout(() => { btnCopyFileResult.textContent = 'Copy'; }, 1600);
+  } catch {
+    showToast('Could not copy to clipboard.');
+  }
+});
+
+// Tauri native drag-and-drop delivers real filesystem paths
+try {
+  getCurrentWebview().onDragDropEvent((event) => {
+    const p = event.payload;
+    if (!p) return;
+    if (p.type === 'enter' || p.type === 'over') {
+      audioDropzone?.classList.add('dragover');
+    } else if (p.type === 'leave') {
+      audioDropzone?.classList.remove('dragover');
+    } else if (p.type === 'drop') {
+      audioDropzone?.classList.remove('dragover');
+      const paths = Array.isArray(p.paths) ? p.paths : [];
+      const audio = paths.find((fp) => /\.(wav|mp3|m4a|aac|flac|ogg|oga|aif|aiff|caf|mp4|mov)$/i.test(fp));
+      if (audio) {
+        switchTab('home');
+        runFileTranscription(audio);
+      } else if (paths.length) {
+        showToast('Drop a WAV, MP3, M4A, AAC, FLAC, OGG, AIFF, or CAF file.', 3600);
+      }
+    }
+  }).catch((e) => console.warn('drag-drop unavailable:', e));
+} catch {
+  // Opened outside Tauri runtime; native drag-drop is unavailable.
 }
 
 // ---------------------------------------------------------------------------
-// 8. Smart Context Mode Bar & Active App Detection
+// 10. Smart Context Mode Bar (wired to Rust `set_smart_mode`)
 // ---------------------------------------------------------------------------
 
 const heroAppName    = document.getElementById('hero-app-name');
-const heroAppMode   = document.getElementById('hero-app-mode');
-const smartModeChips = document.querySelectorAll('.mode-chip');
+const heroAppMode    = document.getElementById('hero-app-mode');
+const smartModeChips = Array.from(document.querySelectorAll('.mode-chip[data-mode]'));
 
-let currentDetectedApp = null;
-let currentSmartMode   = 'auto';
+const MODE_LABELS = {
+  code: 'Code Mode',
+  chat: 'Casual Chat',
+  email: 'Email',
+  pro: 'Pro Prose',
+};
+
+function syncSmartModeChips() {
+  smartModeChips.forEach((chip) => {
+    const active = chip.dataset.mode === currentSmartMode;
+    chip.classList.toggle('active', active);
+    chip.setAttribute('aria-pressed', String(active));
+  });
+  if (currentDetectedApp) updateSmartModeDisplay(currentDetectedApp);
+}
 
 function updateSmartModeDisplay(app) {
   if (!app) return;
   currentDetectedApp = app;
   if (heroAppName) heroAppName.textContent = app.name || 'Active App';
   if (heroAppMode) {
-    if (currentSmartMode === 'auto') {
-      heroAppMode.textContent = app.mode_label || 'Auto-Detect';
-    } else {
-      const labels = {
-        code: 'Code Mode',
-        chat: 'Casual Chat',
-        pro:  'Pro Prose',
-      };
-      heroAppMode.textContent = labels[currentSmartMode] || 'Custom Mode';
-    }
+    heroAppMode.textContent = currentSmartMode === 'auto'
+      ? (app.mode_label || 'Auto-Detect')
+      : (MODE_LABELS[currentSmartMode] || 'Custom');
   }
 }
 
 smartModeChips.forEach((chip) => {
-  chip.addEventListener('click', () => {
-    smartModeChips.forEach(c => c.classList.remove('active'));
-    chip.classList.add('active');
-    currentSmartMode = chip.dataset.mode;
-    if (currentDetectedApp) updateSmartModeDisplay(currentDetectedApp);
+  chip.addEventListener('click', async () => {
+    currentSmartMode = chip.dataset.mode || 'auto';
+    syncSmartModeChips();
+    try {
+      await invoke('set_smart_mode', { mode: currentSmartMode });
+      showToast(currentSmartMode === 'auto' ? 'Cleanup mode: Auto-Detect.' : `Cleanup mode: ${MODE_LABELS[currentSmartMode]}.`);
+    } catch (e) {
+      showToast(`Could not update mode: ${errorText(e)}`, 3600);
+    }
   });
 });
 
-listen('active_app_detected', ({ payload }) => {
-  updateSmartModeDisplay(payload);
-});
-
-// Fetch active app on page load
-invoke('get_active_app')
-  .then(updateSmartModeDisplay)
-  .catch((err) => console.warn('get_active_app failed:', err));
+listen('active_app_detected', ({ payload }) => updateSmartModeDisplay(payload));
 
 // ---------------------------------------------------------------------------
-// 9. Interactive Onboarding Wizard Controller
+// 11. Onboarding Wizard (native <dialog>)
 // ---------------------------------------------------------------------------
 
-const onboardingModal   = document.getElementById('onboarding-modal');
-const btnOpenTour       = document.getElementById('btn-open-tour');
-const btnCloseOnboarding = document.getElementById('btn-close-onboarding');
-
-let micSimInterval = null;
+const onboardingDialog = document.getElementById('onboarding-modal');
 
 function setOnboardStep(step) {
   document.querySelectorAll('.step-dot').forEach((dot) => {
-    dot.classList.toggle('active', parseInt(dot.dataset.step) === step);
+    dot.classList.toggle('active', Number(dot.dataset.step) === step);
   });
   document.querySelectorAll('.onboarding-step').forEach((s, idx) => {
-    const isCurrent = (idx + 1) === step;
+    const isCurrent = idx + 1 === step;
     s.hidden = !isCurrent;
-    s.classList.toggle('active', isCurrent);
-    s.style.display = isCurrent ? 'flex' : 'none';
   });
-
-  if (step === 2) {
-    startMicMeterSimulation();
-  } else {
-    stopMicMeterSimulation();
-  }
-
-  if (step === 3) {
-    checkOnboardAccessibility();
-  }
+  if (step === 2) updateAccessibilityUI();
 }
 
-function startMicMeterSimulation() {
-  const container = document.getElementById('onboard-mic-bars');
-  if (!container) return;
-  container.innerHTML = '';
-  for (let i = 0; i < 24; i++) {
-    const bar = document.createElement('div');
-    bar.className = 'meter-bar';
-    bar.style.height = '6px';
-    container.appendChild(bar);
-  }
-  if (micSimInterval) clearInterval(micSimInterval);
-  micSimInterval = setInterval(() => {
-    const bars = container.querySelectorAll('.meter-bar');
-    bars.forEach((b) => {
-      const h = Math.floor(4 + Math.random() * 28);
-      b.style.height = `${h}px`;
-      b.style.background = h > 20 ? '#818cf8' : '#34d399';
-    });
-  }, 90);
+function openOnboarding() {
+  if (!onboardingDialog) return;
+  setOnboardStep(1);
+  if (typeof onboardingDialog.showModal === 'function') onboardingDialog.showModal();
+  else onboardingDialog.setAttribute('open', '');
 }
 
-function stopMicMeterSimulation() {
-  if (micSimInterval) {
-    clearInterval(micSimInterval);
-    micSimInterval = null;
-  }
+function closeOnboarding() {
+  if (!onboardingDialog) return;
+  if (typeof onboardingDialog.close === 'function') onboardingDialog.close();
+  else onboardingDialog.removeAttribute('open');
+  localStorage.setItem('utter_onboarded', 'true');
 }
 
-async function checkOnboardAccessibility() {
-  const badge = document.getElementById('onboard-perm-badge');
-  if (!badge) return;
-  try {
-    const isGranted = await invoke('check_accessibility');
-    if (isGranted) {
-      badge.className = 'perm-badge perm-badge-success';
-      badge.innerHTML = '<span class="perm-dot perm-dot-success"></span>Granted';
-    } else {
-      badge.className = 'perm-badge perm-badge-warning';
-      badge.innerHTML = '<span class="perm-dot perm-dot-warning"></span>Action Required';
-    }
-  } catch (e) {
-    console.warn('onboard perm check failed:', e);
-  }
-}
-
+document.getElementById('btn-open-tour')?.addEventListener('click', openOnboarding);
+document.getElementById('btn-close-onboarding')?.addEventListener('click', closeOnboarding);
 document.getElementById('btn-onboard-next-1')?.addEventListener('click', () => setOnboardStep(2));
 document.getElementById('btn-onboard-back-2')?.addEventListener('click', () => setOnboardStep(1));
 document.getElementById('btn-onboard-next-2')?.addEventListener('click', () => setOnboardStep(3));
 document.getElementById('btn-onboard-back-3')?.addEventListener('click', () => setOnboardStep(2));
 document.getElementById('btn-onboard-next-3')?.addEventListener('click', () => setOnboardStep(4));
-
-document.getElementById('btn-onboard-grant-access')?.addEventListener('click', async () => {
-  try {
-    await invoke('request_accessibility');
-    setTimeout(checkOnboardAccessibility, 1500);
-  } catch (e) {
-    console.error('grant access failed:', e);
-  }
+document.getElementById('btn-onboard-back-4')?.addEventListener('click', () => setOnboardStep(3));
+document.getElementById('btn-onboard-open-models')?.addEventListener('click', () => {
+  closeOnboarding();
+  switchTab('settings');
+});
+document.getElementById('btn-onboard-finish')?.addEventListener('click', closeOnboarding);
+document.getElementById('btn-onboard-grant-access')?.addEventListener('click', () => {
+  invoke('request_accessibility').catch(console.error);
+});
+onboardingDialog?.addEventListener('click', (e) => {
+  if (e.target === onboardingDialog) closeOnboarding();
 });
 
-const onboardTestMic    = document.getElementById('onboard-test-mic-btn');
-const onboardTestResult = document.getElementById('onboard-live-result');
-const onboardTestHint   = document.getElementById('onboard-test-hint');
-
-if (onboardTestMic) {
-  onboardTestMic.addEventListener('click', async () => {
-    if (!isVoiceActive) {
-      onboardTestMic.classList.add('listening');
-      if (onboardTestHint) onboardTestHint.textContent = 'Listening... Speak your test phrase now!';
-      if (onboardTestResult) onboardTestResult.textContent = 'Recording in progress...';
-      try {
-        await invoke('start_dictation');
-      } catch (e) {
-        console.error('start dictation failed:', e);
-      }
-    } else {
-      onboardTestMic.classList.remove('listening');
-      if (onboardTestHint) onboardTestHint.textContent = 'Transcribing voice...';
-      try {
-        await invoke('stop_dictation');
-      } catch (e) {
-        console.error('stop dictation failed:', e);
-      }
-    }
-  });
-}
-
-function openOnboardingModal() {
-  if (onboardingModal) {
-    onboardingModal.hidden = false;
-    onboardingModal.style.display = 'flex';
-    setOnboardStep(1);
-  }
-}
-
-function closeOnboardingModal() {
-  if (onboardingModal) {
-    onboardingModal.hidden = true;
-    onboardingModal.style.display = 'none';
-    stopMicMeterSimulation();
-    localStorage.setItem('utter_onboarded', 'true');
-  }
-}
-
-btnOpenTour?.addEventListener('click', openOnboardingModal);
-btnCloseOnboarding?.addEventListener('click', closeOnboardingModal);
-document.getElementById('btn-onboard-finish')?.addEventListener('click', closeOnboardingModal);
-
-// Close on backdrop click outside the card
-onboardingModal?.addEventListener('click', (e) => {
-  if (e.target === onboardingModal) {
-    closeOnboardingModal();
-  }
-});
-
-// Sync onboarding live dictation preview with engine events
-listen('transcript_partial', (event) => {
-  if (event.payload?.text && onboardTestResult && isVoiceActive) {
-    onboardTestResult.textContent = `"${event.payload.text}"...`;
-  }
-});
-
-listen('transcript_final', (event) => {
-  if (event.payload?.text && onboardTestResult) {
-    onboardTestResult.innerHTML = `<strong>Captured:</strong> "${event.payload.text}"`;
-    if (onboardTestHint) onboardTestHint.textContent = 'Voice Successfully Transcribed!';
-    if (onboardTestMic) onboardTestMic.classList.remove('listening');
-  }
-});
-
-// Sound toggle persistence
-const toggleSoundEl = document.getElementById('toggle-sound-effects');
-if (toggleSoundEl) {
-  const saved = localStorage.getItem('utter_sound_effects');
-  if (saved !== null) {
-    toggleSoundEl.checked = (saved === 'true');
-  }
-  toggleSoundEl.addEventListener('change', () => {
-    localStorage.setItem('utter_sound_effects', toggleSoundEl.checked ? 'true' : 'false');
-  });
-}
+// ---------------------------------------------------------------------------
+// 12. Startup Warning & Boot
+// ---------------------------------------------------------------------------
 
 async function showStartupWarning() {
   try {
@@ -1413,22 +1621,9 @@ async function showStartupWarning() {
     console.warn('get_startup_warning failed:', e);
   }
 }
+
+loadSettings().catch(console.error);
+loadHistoryFromBackend().catch(console.error);
+updateAccessibilityUI();
 showStartupWarning();
-
-document.getElementById('btn-copy-diagnostics')?.addEventListener('click', async () => {
-  const status = document.getElementById('diagnostics-status');
-  try {
-    const report = await invoke('diagnostics_report');
-    await navigator.clipboard.writeText(report);
-    if (status) status.textContent = 'Diagnostics copied. It has no transcripts and no API keys.';
-  } catch (e) {
-    if (status) status.textContent = `Could not copy diagnostics: ${e?.message ?? e}`;
-  }
-});
-
-// Ensure onboarding modal is strictly hidden on launch so user enters the Studio Dashboard directly
-if (onboardingModal) {
-  onboardingModal.hidden = true;
-  onboardingModal.style.display = 'none';
-}
-
+invoke('get_active_app').then(updateSmartModeDisplay).catch(() => {});
