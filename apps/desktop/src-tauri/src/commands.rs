@@ -30,7 +30,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 /// Called by both the IPC command and the hotkey handler.
 pub async fn start_dictation_impl(app: &AppHandle, state: &SharedState) -> Result<()> {
     let (current_status, engine, settings) = {
-        let locked = state.lock().expect("state poisoned");
+        let locked = crate::state::unpoison(state.lock());
         (
             locked.status.clone(),
             locked.engine.clone(),
@@ -71,12 +71,12 @@ pub async fn start_dictation_impl(app: &AppHandle, state: &SharedState) -> Resul
                     } else {
                         format!("Could not load the Whisper model, so Utter is using Apple on-device speech. Try re-downloading the model in Settings. ({e})")
                     };
-                    state.lock().expect("state poisoned").startup_warning = Some(notice);
+                    crate::state::unpoison(state.lock()).startup_warning = Some(notice);
                     fallback
                 }
                 Err(e) => return Err(AppError::from(e)),
             };
-            state.lock().expect("state poisoned").engine = Some(arc.clone());
+            crate::state::unpoison(state.lock()).engine = Some(arc.clone());
             arc
         }
     };
@@ -89,12 +89,8 @@ pub async fn start_dictation_impl(app: &AppHandle, state: &SharedState) -> Resul
     log::info!("Mic config: {sample_rate} Hz");
 
     let last_streamed_arc = {
-        let locked = state.lock().expect("state poisoned");
-        locked
-            .last_streamed
-            .lock()
-            .expect("last_streamed poisoned")
-            .clear();
+        let locked = crate::state::unpoison(state.lock());
+        crate::state::unpoison(locked.last_streamed.lock()).clear();
         locked.last_streamed.clone()
     };
 
@@ -128,12 +124,8 @@ pub async fn start_dictation_impl(app: &AppHandle, state: &SharedState) -> Resul
     log::info!("ASR session started! ID: {session_id}");
 
     let audio_buffer = {
-        let locked = state.lock().expect("state poisoned");
-        locked
-            .audio_buffer
-            .lock()
-            .expect("audio lock poisoned")
-            .clear();
+        let locked = crate::state::unpoison(state.lock());
+        crate::state::unpoison(locked.audio_buffer.lock()).clear();
         locked.audio_buffer.clone()
     };
 
@@ -185,6 +177,7 @@ pub async fn start_dictation_impl(app: &AppHandle, state: &SharedState) -> Resul
         let mut locked = crate::state::unpoison(state.lock());
         locked.status = Status::Listening;
         locked.session_id = Some(session_id);
+        locked.sample_rate = sample_rate;
         locked.capture_handle = Some(capture);
         locked.audio_feeder = Some(feeder);
     }
@@ -238,11 +231,13 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
     let (
         engine,
         session_id,
+        sample_rate,
         audio_buffer,
         cleanup_cfg,
         dictionary,
         last_streamed_arc,
         smart_routing,
+        smart_mode,
         capture,
         feeder,
     ) = {
@@ -259,11 +254,13 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
         (
             locked.engine.clone(),
             locked.session_id.take(),
+            locked.sample_rate,
             locked.audio_buffer.clone(),
             locked.settings.cleanup.clone(),
             locked.settings.dictionary.clone(),
             locked.last_streamed.clone(),
             locked.settings.smart_routing,
+            locked.settings.smart_mode.clone(),
             capture,
             feeder,
         )
@@ -287,7 +284,7 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
                 "state_change",
                 serde_json::json!({ "status": "Error", "message": msg }),
             );
-            let mut locked = state.lock().expect("state poisoned");
+            let mut locked = crate::state::unpoison(state.lock());
             locked.status = Status::Error(msg.clone());
             return Err(AppError::Internal(msg));
         }
@@ -296,21 +293,17 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
     let session_id = match session_id {
         Some(id) => id,
         None => {
-            let mut locked = state.lock().expect("state poisoned");
+            let mut locked = crate::state::unpoison(state.lock());
             locked.status = Status::Idle;
             return Ok(());
         }
     };
 
-    // --- Feed buffered audio to engine, then finalise ---
-    let samples: Vec<f32> = {
-        let buf = audio_buffer.lock().expect("audio lock poisoned");
-        buf.clone()
-    };
-
+    // --- Run ASR finalization (read sample count without cloning PCM) ---
+    let sample_count = crate::state::unpoison(audio_buffer.lock()).len();
     log::info!(
-        "stop_dictation: {:.1}s of audio, running ASR…",
-        samples.len() as f32 / 16000.0
+        "stop_dictation: {:.1}s of audio ({sample_rate} Hz), running ASR…",
+        sample_count as f32 / sample_rate.max(1) as f32
     );
 
     let engine_clone = engine.clone();
@@ -319,8 +312,13 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
         .unwrap_or_else(|e| Err(EngineError::Session(format!("spawn_blocking failed: {e}"))))
         .map_err(|e| {
             let err = AppError::from(e);
-            let mut locked = state.lock().expect("state poisoned");
-            locked.status = Status::Error(err.to_string());
+            let msg = err.to_string();
+            let _ = app.emit(
+                "state_change",
+                serde_json::json!({ "status": "Error", "message": msg }),
+            );
+            let mut locked = crate::state::unpoison(state.lock());
+            locked.status = Status::Error(msg);
             err
         })?;
 
@@ -330,20 +328,17 @@ pub async fn stop_dictation_impl(app: &AppHandle, state: &SharedState) -> Result
     );
 
     // Snapshot what was actually typed to the cursor during real-time streaming
-    let streamed_str = last_streamed_arc.lock().expect("stream poisoned").clone();
+    let streamed_str = crate::state::unpoison(last_streamed_arc.lock()).clone();
 
     // --- Optional cleanup pass with Context-Aware Smart Routing ---
     let active_app = detect_active_app();
     let mut cleanup_cfg_effective = cleanup_cfg.clone();
-    let context_directive = if !smart_routing {
-        " Fix grammar, remove filler words (um, uh, like), and polish punctuation into crisp, natural sentences."
-    } else {
-        match active_app.mode.as_str() {
-        "code" => " Format the text cleanly for code comments, technical markdown, or code identifiers. Suppress conversational filler and accurately preserve technical terms and variable casing.",
-        "chat" => " Format the text as a natural, concise instant message with conversational punctuation.",
-        "email" => " Format the text as a polished, professional email with well-structured sentences and a polite tone.",
-        _ => " Fix grammar, remove filler words (um, uh, like), and polish punctuation into crisp, natural sentences.",
-        }
+    let chosen_kind = crate::logic::AppKind::from_override(&smart_mode).or_else(|| {
+        smart_routing.then(|| crate::logic::classify_app(&active_app.bundle_id, &active_app.name))
+    });
+    let context_directive = match chosen_kind {
+        Some(kind) => kind.cleanup_directive(),
+        None => crate::logic::AppKind::Pro.cleanup_directive(),
     };
 
     // All three LLM backends share one default system prompt; fill it in only
@@ -452,7 +447,7 @@ pub async fn stop_dictation(app: AppHandle, state: State<'_, SharedState>) -> Re
 
 #[tauri::command]
 pub fn get_status(state: State<'_, SharedState>) -> Status {
-    state.lock().expect("state poisoned").status.clone()
+    crate::state::unpoison(state.lock()).status.clone()
 }
 
 // ---------------------------------------------------------------------------
@@ -461,7 +456,20 @@ pub fn get_status(state: State<'_, SharedState>) -> Status {
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, SharedState>) -> Settings {
-    state.lock().expect("state poisoned").settings.clone()
+    crate::state::unpoison(state.lock()).settings.clone()
+}
+
+/// Update only the manual smart-routing mode chip without reloading the engine.
+#[tauri::command]
+pub fn set_smart_mode(state: State<'_, SharedState>, mode: String) -> Result<()> {
+    let normalized = match mode.trim().to_ascii_lowercase().as_str() {
+        "code" | "chat" | "email" | "pro" | "auto" => mode.trim().to_ascii_lowercase(),
+        _ => "auto".into(),
+    };
+    let mut locked = crate::state::unpoison(state.lock());
+    locked.settings.smart_mode = normalized;
+    settings::save(&locked.settings)?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -472,19 +480,48 @@ pub fn set_settings(
 ) -> Result<()> {
     settings::save(&new_settings)?;
 
-    // Unregister old hotkeys and register the new one
-    let _ = crate::hotkey::unregister_all(&app);
-    let hotkey_result = crate::hotkey::register(&app, state.inner().clone(), &new_settings.hotkey);
+    let (old_hotkey, reload_engine) = {
+        let locked = crate::state::unpoison(state.lock());
+        let needs_reload = locked.settings.engine != new_settings.engine
+            || locked.settings.model_path != new_settings.model_path
+            || locked.settings.dictionary != new_settings.dictionary;
+        (locked.settings.hotkey.clone(), needs_reload)
+    };
 
-    let mut locked = state.lock().expect("state poisoned");
+    let hotkey_result = if old_hotkey != new_settings.hotkey {
+        let _ = crate::hotkey::unregister_all(&app);
+        crate::hotkey::register(&app, state.inner().clone(), &new_settings.hotkey)
+    } else {
+        Ok(())
+    };
+
+    let mut locked = crate::state::unpoison(state.lock());
     let hotkey_label = new_settings.hotkey.clone();
     locked.settings = new_settings;
-    locked.engine = None;
+    if reload_engine {
+        locked.engine = None;
+    }
 
     match hotkey_result {
         Ok(()) => {
-            locked.startup_warning = None;
-            log::info!("settings updated via IPC (and hotkey re-registered)");
+            if old_hotkey != hotkey_label {
+                locked.startup_warning = None;
+            }
+            let sound_effects = locked.settings.sound_effects;
+            let engine = locked.settings.engine;
+            let smart_mode = locked.settings.smart_mode.clone();
+            let hotkey = locked.settings.hotkey.clone();
+            drop(locked);
+            let _ = app.emit(
+                "settings_updated",
+                serde_json::json!({
+                    "sound_effects": sound_effects,
+                    "engine": engine,
+                    "smart_mode": smart_mode,
+                    "hotkey": hotkey,
+                }),
+            );
+            log::info!("settings updated via IPC");
             Ok(())
         }
         Err(e) => {
@@ -499,17 +536,17 @@ pub fn set_settings(
 
 #[tauri::command]
 pub fn get_startup_warning(state: State<'_, SharedState>) -> Option<String> {
-    state
-        .lock()
-        .expect("state poisoned")
-        .startup_warning
-        .clone()
+    crate::state::unpoison(state.lock()).startup_warning.clone()
 }
 
 /// Text the user can paste into a bug report. No transcripts, no API keys.
 #[tauri::command]
 pub fn diagnostics_report(state: State<'_, SharedState>) -> String {
-    let locked = state.lock().expect("state poisoned");
+    let locked = crate::state::unpoison(state.lock());
+    let engine = match locked.settings.engine {
+        EngineKind::Whisper => "whisper",
+        EngineKind::Apple => "apple",
+    };
     let cleanup = match &locked.settings.cleanup {
         crate::settings::CleanupConfig::None => "off",
         crate::settings::CleanupConfig::LocalOllama { .. } => "local Ollama",
@@ -535,9 +572,14 @@ pub fn diagnostics_report(state: State<'_, SharedState>) -> String {
     };
 
     format!(
-        "Utter {version}\nstatus: {status}\ncleanup: {cleanup}\nstartup warning: {warning}\n\ncrash log:\n{crashes}\n",
+        "Utter {version}\nstatus: {status}\nengine: {engine}\ncleanup: {cleanup}\nstartup warning: {warning}\n\ncrash log:\n{crashes}\n",
         version = env!("CARGO_PKG_VERSION"),
     )
+}
+
+#[tauri::command]
+pub fn has_keychain_secret(account: String) -> bool {
+    crate::cleanup::load_keychain_secret(&account).is_some()
 }
 
 #[tauri::command]
@@ -708,7 +750,7 @@ pub async fn transcribe_file(
         ));
     }
 
-    let entry = crate::history::add_entry(&text).ok();
+    let entry = crate::history::add_entry_with_source(&text, Some("file")).ok();
     let _ = app.emit(
         "file_transcribe_progress",
         serde_json::json!({ "pct": 100 }),

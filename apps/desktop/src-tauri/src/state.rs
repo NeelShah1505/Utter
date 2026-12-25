@@ -52,6 +52,9 @@ pub struct AppState {
     /// Current user settings (loaded from disk at startup, updated by set_settings).
     pub settings: Settings,
 
+    /// Sample rate of the active capture stream (for accurate duration logs).
+    pub sample_rate: u32,
+
     /// Shown in Studio when the hotkey could not be registered. Not a crash.
     pub startup_warning: Option<String>,
 }
@@ -71,6 +74,7 @@ impl AppState {
             engine: None,
             audio_feeder: None,
             settings: settings::load(),
+            sample_rate: 16_000,
             startup_warning: None,
         }
     }

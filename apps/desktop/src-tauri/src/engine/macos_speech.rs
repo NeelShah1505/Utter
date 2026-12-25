@@ -51,14 +51,14 @@ extern "C" fn swift_callback(context: *mut std::ffi::c_void, text: *const c_char
     };
 
     if !transcript.is_empty() {
-        *state.latest_transcript.lock().unwrap() = transcript.clone();
+        *crate::state::unpoison(state.latest_transcript.lock()) = transcript.clone();
     }
 
     // Call the Rust closure
     (state.on_partial)(transcript.clone(), is_final);
 
     if is_final {
-        let final_str = state.latest_transcript.lock().unwrap().clone();
+        let final_str = crate::state::unpoison(state.latest_transcript.lock()).clone();
         let _ = state.final_tx.send(final_str);
     }
 }
@@ -127,7 +127,7 @@ impl AsrEngine for MacOsSpeechEngine {
         }
 
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let mut sessions = self.sessions.lock().expect("session lock poisoned");
+        let mut sessions = crate::state::unpoison(self.sessions.lock());
         sessions.insert(
             id,
             StreamingSession {
@@ -142,7 +142,7 @@ impl AsrEngine for MacOsSpeechEngine {
     }
 
     fn feed_audio(&self, session: SessionId, samples: &[f32]) -> Result<(), EngineError> {
-        let sessions = self.sessions.lock().expect("session lock poisoned");
+        let sessions = crate::state::unpoison(self.sessions.lock());
         let s = sessions
             .get(&session)
             .ok_or_else(|| EngineError::Session(format!("unknown session {session}")))?;
@@ -157,7 +157,7 @@ impl AsrEngine for MacOsSpeechEngine {
 
     fn end_session(&self, session: SessionId) -> Result<String, EngineError> {
         let s = {
-            let mut sessions = self.sessions.lock().expect("session lock poisoned");
+            let mut sessions = crate::state::unpoison(self.sessions.lock());
             sessions
                 .remove(&session)
                 .ok_or_else(|| EngineError::Session(format!("unknown session {session}")))?
@@ -176,7 +176,7 @@ impl AsrEngine for MacOsSpeechEngine {
             .recv_timeout(std::time::Duration::from_millis(600))
             .unwrap_or_else(|_| {
                 let state = unsafe { &*s.state_ptr };
-                state.latest_transcript.lock().unwrap().clone()
+                crate::state::unpoison(state.latest_transcript.lock()).clone()
             });
 
         // Cleanup memory

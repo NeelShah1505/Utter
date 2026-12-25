@@ -142,13 +142,25 @@ impl AppKind {
         self.as_str()
     }
 
-    /// Cleanup instruction. Empty when smart routing is off — caller uses a generic prompt.
+    /// Cleanup instruction.
     pub fn cleanup_directive(self) -> &'static str {
         match self {
-            AppKind::Code => " Format the text cleanly for code comments or technical prose. Suppress filler and preserve technical terms and casing.",
-            AppKind::Chat => " Format the text as a short chat message. Do not add a greeting or a sign-off.",
-            AppKind::Email => " Format the text as a clear professional note. Do not invent recipients, dates, or facts that were not spoken.",
-            AppKind::Pro => " Fix grammar, remove filler words, and keep the original meaning.",
+            AppKind::Code => " Format the text cleanly for code comments, technical markdown, or code identifiers. Suppress conversational filler and accurately preserve technical terms and variable casing.",
+            AppKind::Chat => " Format the text as a natural, concise instant message with conversational punctuation. Do not add a greeting or a sign-off.",
+            AppKind::Email => " Format the text as a polished, professional email with well-structured sentences and a polite tone. Do not invent recipients, dates, or facts that were not spoken.",
+            AppKind::Pro => " Fix grammar, remove filler words (um, uh, like), and polish punctuation into crisp, natural sentences.",
+        }
+    }
+
+    /// Resolve a user-selected mode override ("code", "chat", "email", "pro").
+    /// Returns `None` for "auto" or unknown values.
+    pub fn from_override(mode: &str) -> Option<Self> {
+        match mode.trim().to_ascii_lowercase().as_str() {
+            "code" => Some(AppKind::Code),
+            "chat" => Some(AppKind::Chat),
+            "email" => Some(AppKind::Email),
+            "pro" => Some(AppKind::Pro),
+            _ => None,
         }
     }
 }
@@ -493,5 +505,11 @@ mod tests {
             classify_app("com.apple.Terminal", "Terminal"),
             AppKind::Code
         );
+        assert_eq!(AppKind::from_override("auto"), None);
+        assert_eq!(AppKind::from_override("code"), Some(AppKind::Code));
+        assert_eq!(AppKind::from_override("CHAT"), Some(AppKind::Chat));
+        assert_eq!(AppKind::from_override("email"), Some(AppKind::Email));
+        assert_eq!(AppKind::from_override("pro"), Some(AppKind::Pro));
+        assert_eq!(AppKind::from_override("bogus"), None);
     }
 }

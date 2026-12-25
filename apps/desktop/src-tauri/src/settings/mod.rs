@@ -54,10 +54,23 @@ pub struct Settings {
     /// Does nothing while cleanup is off.
     #[serde(default = "default_true")]
     pub smart_routing: bool,
+
+    /// Optional manual override for the smart-routing cleanup mode:
+    /// "auto" (default), "code", "chat", "email", or "pro".
+    #[serde(default = "default_auto")]
+    pub smart_mode: String,
+
+    /// Play subtle audio chimes when dictation starts and stops.
+    #[serde(default = "default_true")]
+    pub sound_effects: bool,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_auto() -> String {
+    "auto".into()
 }
 
 impl Default for Settings {
@@ -71,6 +84,8 @@ impl Default for Settings {
             dictionary: Vec::new(),
             live_typing: false,
             smart_routing: true,
+            smart_mode: default_auto(),
+            sound_effects: true,
         }
     }
 }
@@ -179,4 +194,27 @@ pub fn save(settings: &Settings) -> Result<()> {
 
     log::info!("settings: saved to {}", path.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_toml_loads_with_safe_defaults() {
+        let legacy = r#"
+hotkey = "CmdOrCtrl+Shift+D"
+model_path = ""
+audio_device = ""
+
+[cleanup]
+type = "None"
+"#;
+        let parsed: Settings = toml::from_str(legacy).expect("legacy config should parse");
+        assert!(parsed.sound_effects);
+        assert!(parsed.smart_routing);
+        assert_eq!(parsed.smart_mode, "auto");
+        assert!(!parsed.live_typing);
+        assert_eq!(parsed.engine, crate::engine::EngineKind::Whisper);
+    }
 }

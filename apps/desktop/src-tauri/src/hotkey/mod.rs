@@ -60,7 +60,7 @@ pub fn unregister_all(app: &AppHandle) -> anyhow::Result<()> {
 /// Toggle dictation on each key-press or tray menu click.
 pub fn toggle_dictation(app: AppHandle, state: SharedState) {
     let current_status = {
-        let locked = state.lock().expect("state poisoned");
+        let locked = crate::state::unpoison(state.lock());
         locked.status.clone()
     };
 
@@ -75,7 +75,7 @@ pub fn toggle_dictation(app: AppHandle, state: SharedState) {
                         "state_change",
                         serde_json::json!({ "status": "Error", "message": e.to_string() }),
                     );
-                    let mut locked = state.lock().expect("state poisoned");
+                    let mut locked = crate::state::unpoison(state.lock());
                     locked.status = Status::Error(e.to_string());
                 }
             });
@@ -91,7 +91,7 @@ pub fn toggle_dictation(app: AppHandle, state: SharedState) {
                         "state_change",
                         serde_json::json!({ "status": "Error", "message": e.to_string() }),
                     );
-                    let mut locked = state.lock().expect("state poisoned");
+                    let mut locked = crate::state::unpoison(state.lock());
                     locked.status = Status::Error(e.to_string());
                 }
             });

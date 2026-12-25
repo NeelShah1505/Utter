@@ -14,6 +14,9 @@ pub struct HistoryEntry {
     pub text: String,
     pub timestamp: String,
     pub word_count: usize,
+    /// Where this entry came from ("dictation" or "file"). Absent in legacy entries.
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 fn format_current_time() -> String {
@@ -88,6 +91,10 @@ pub fn save(entries: &[HistoryEntry]) -> Result<()> {
 }
 
 pub fn add_entry(text: &str) -> Result<HistoryEntry> {
+    add_entry_with_source(text, Some("dictation"))
+}
+
+pub fn add_entry_with_source(text: &str, source: Option<&str>) -> Result<HistoryEntry> {
     let clean_text = text.trim();
     if clean_text.is_empty() {
         return Err(AppError::Internal("Empty transcript text".into()));
@@ -109,6 +116,7 @@ pub fn add_entry(text: &str) -> Result<HistoryEntry> {
         text: clean_text.to_string(),
         timestamp: format_current_time(),
         word_count,
+        source: source.map(str::to_string),
     };
 
     entries.insert(0, entry.clone());

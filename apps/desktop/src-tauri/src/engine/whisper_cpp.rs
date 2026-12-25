@@ -82,23 +82,10 @@ fn resolve_model_path(configured: &str) -> Result<PathBuf, EngineError> {
     ))
 }
 
-/// Linear-interpolation resample to 16 kHz mono. Good enough for speech; a
-/// higher-quality resampler can replace this without touching callers.
+/// Anti-aliased resample to 16 kHz mono, shared with file transcription so
+/// 44.1 / 48 kHz microphones cannot fold >8 kHz noise into the speech band.
 fn resample_to_16k(input: &[f32], from_rate: u32) -> Vec<f32> {
-    if from_rate == WHISPER_SAMPLE_RATE || input.is_empty() {
-        return input.to_vec();
-    }
-    let ratio = WHISPER_SAMPLE_RATE as f64 / from_rate as f64;
-    let out_len = ((input.len() as f64) * ratio).round() as usize;
-    let mut out = Vec::with_capacity(out_len);
-    for i in 0..out_len {
-        let src = i as f64 / ratio;
-        let i0 = src.floor() as usize;
-        let i1 = (i0 + 1).min(input.len() - 1);
-        let frac = (src - i0 as f64) as f32;
-        out.push(input[i0] * (1.0 - frac) + input[i1] * frac);
-    }
-    out
+    crate::audio_file::resample(input, from_rate, WHISPER_SAMPLE_RATE)
 }
 
 impl AsrEngine for WhisperCppEngine {
@@ -131,7 +118,7 @@ impl AsrEngine for WhisperCppEngine {
         _on_partial: Box<dyn Fn(String, bool) + Send + 'static>,
     ) -> Result<SessionId, EngineError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        self.sessions.lock().expect("sessions poisoned").insert(
+        crate::state::unpoison(self.sessions.lock()).insert(
             id,
             Session {
                 samples: Vec::new(),
@@ -143,7 +130,7 @@ impl AsrEngine for WhisperCppEngine {
     }
 
     fn feed_audio(&self, session: SessionId, samples: &[f32]) -> Result<(), EngineError> {
-        let mut map = self.sessions.lock().expect("sessions poisoned");
+        let mut map = crate::state::unpoison(self.sessions.lock());
         let sess = map
             .get_mut(&session)
             .ok_or_else(|| EngineError::Session(format!("unknown session {session}")))?;
@@ -153,7 +140,7 @@ impl AsrEngine for WhisperCppEngine {
 
     fn end_session(&self, session: SessionId) -> Result<String, EngineError> {
         let sess = {
-            let mut map = self.sessions.lock().expect("sessions poisoned");
+            let mut map = crate::state::unpoison(self.sessions.lock());
             map.remove(&session)
                 .ok_or_else(|| EngineError::Session(format!("unknown session {session}")))?
         };

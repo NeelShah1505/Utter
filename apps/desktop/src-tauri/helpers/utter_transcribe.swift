@@ -19,6 +19,7 @@ class StreamingRecognizer {
 
     private var stitcher = TranscriptStitcher()
     private var isManuallyEnded = false
+    private var isShutDown = false
 
     private let syncQueue = DispatchQueue(label: "com.utter.transcriber.sync")
 
@@ -62,6 +63,7 @@ class StreamingRecognizer {
     /// Emit the full transcript so far (finalized + in-flight segment).
     /// Must be called on `syncQueue`.
     private func emit(final: Bool) {
+        if isShutDown { return }
         stitcher.combined.withCString { callback(contextPtr, $0, final) }
     }
 
@@ -89,6 +91,7 @@ class StreamingRecognizer {
             guard let self = self else { return }
 
             self.syncQueue.async {
+                if self.isShutDown { return }
                 if let result = result {
                     self.stitcher.update(result.bestTranscription.formattedString)
                     if result.isFinal {
@@ -158,6 +161,19 @@ class StreamingRecognizer {
             }
         }
     }
+
+    /// Fence off all future callbacks before Rust frees `contextPtr` (F-029).
+    /// Because `syncQueue` is serial and `emit` only runs on `syncQueue`,
+    /// once this returns no in-flight or queued block can dereference `contextPtr`.
+    func shutdown() {
+        syncQueue.sync {
+            isManuallyEnded = true
+            isShutDown = true
+            task?.cancel()
+            task = nil
+            request = nil
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -189,8 +205,10 @@ public func speechEndStream(managerPtr: UnsafeMutableRawPointer) {
 
 @_cdecl("speech_free_stream")
 public func speechFreeStream(managerPtr: UnsafeMutableRawPointer) {
-    // takeRetainedValue transfers ownership back to ARC, which then immediately deallocates it when scope exits.
-    _ = Unmanaged<StreamingRecognizer>.fromOpaque(managerPtr).takeRetainedValue()
+    // Fence callbacks on syncQueue before transferring ownership back to ARC,
+    // so Rust can safely drop CallbackState right after this call returns.
+    let manager = Unmanaged<StreamingRecognizer>.fromOpaque(managerPtr).takeRetainedValue()
+    manager.shutdown()
 }
 
 @_cdecl("free_transcript")

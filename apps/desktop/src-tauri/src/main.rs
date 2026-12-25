@@ -105,7 +105,9 @@ fn main() {
             commands::get_status,
             commands::get_settings,
             commands::set_settings,
+            commands::set_smart_mode,
             commands::set_keychain_secret,
+            commands::has_keychain_secret,
             commands::delete_keychain_secret,
             commands::list_audio_devices,
             commands::list_models,
@@ -141,13 +143,13 @@ fn main() {
             let handle = app.handle();
 
             // Register the global hotkey
-            let hotkey_str = shared_state.lock().expect("state poisoned").settings.hotkey.clone();
+            let hotkey_str = crate::state::unpoison(shared_state.lock()).settings.hotkey.clone();
             if let Err(e) = hotkey::register(handle, shared_state.clone(), &hotkey_str) {
                 let message = format!(
                     "The hotkey {hotkey_str} is not active. Another app may be using it. Change it in Settings. {e}"
                 );
                 log::error!("{message}");
-                shared_state.lock().expect("state poisoned").startup_warning = Some(message);
+                crate::state::unpoison(shared_state.lock()).startup_warning = Some(message);
             }
 
             // Show and focus the studio dashboard on initial launch
