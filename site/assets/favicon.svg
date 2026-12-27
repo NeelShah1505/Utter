@@ -1,7 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-  <rect width="32" height="32" rx="8" fill="#0E6B6B"/>
-  <rect x="13" y="7" width="6" height="12" rx="3" fill="white"/>
-  <path d="M8 17a8 8 0 0 0 16 0" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <line x1="16" y1="25" x2="16" y2="28" stroke="white" stroke-width="2" stroke-linecap="round"/>
-  <line x1="12" y1="28" x2="20" y2="28" stroke="white" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#19191F"/>
+      <stop offset="100%" stop-color="#09090C"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF3B30" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF3B30" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="url(#bg)" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+  <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="url(#halo)"/>
+  <circle cx="16" cy="16" r="10.2" fill="none" stroke="rgba(255,59,48,0.22)" stroke-width="0.6"/>
+  <g stroke-linecap="round" stroke-width="2.6">
+    <line x1="7.2"  y1="13.5" x2="7.2"  y2="18.5" stroke="#F6F6F4"/>
+    <line x1="11.6" y1="10.5" x2="11.6" y2="21.5" stroke="#F6F6F4"/>
+    <line x1="16"   y1="7.2"  x2="16"   y2="24.8" stroke="#FF3E34"/>
+    <line x1="20.4" y1="10.5" x2="20.4" y2="21.5" stroke="#F6F6F4"/>
+    <line x1="24.8" y1="13.5" x2="24.8" y2="18.5" stroke="#F6F6F4"/>
+  </g>
 </svg>

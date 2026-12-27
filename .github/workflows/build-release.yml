@@ -33,7 +33,7 @@ jobs:
   # ---------------------------------------------------------------------------
   build-macos-arm64:
     name: Build macOS (Apple Silicon)
-    runs-on: macos-14  # Apple Silicon runner (M1/M2)
+    runs-on: macos-15  # Apple Silicon runner (arm64)
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,8 +55,29 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2.0.0"
 
+      - name: Configure portable Apple Silicon ggml flags
+        # Prevents ggml's M1/Xcode 16.4 -mcpu=native+noi8mm vs MATMUL_INT8
+        # mismatch and keeps release DMGs portable across M1–M4 (no SIGILL).
+        run: |
+          cat > "$RUNNER_TEMP/ggml-portable.cmake" <<'EOF'
+          set(GGML_NATIVE OFF CACHE BOOL "Disable -mcpu=native" FORCE)
+          set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod+noi8mm" CACHE STRING "Portable Apple Silicon baseline" FORCE)
+          EOF
+          echo "CMAKE_PROJECT_INCLUDE=$RUNNER_TEMP/ggml-portable.cmake" >> "$GITHUB_ENV"
+
       - name: Build macOS Apple Silicon
         working-directory: ./apps/desktop
+        env:
+          # Developer ID signing + notarization. When these secrets are unset
+          # (e.g. a fork), Tauri falls back to ad-hoc signing and still produces
+          # a dmg — it just will not pass Gatekeeper on a clean machine.
+          # See docs/RELEASING.md for how to create each secret.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           cargo tauri build --target aarch64-apple-darwin
           mkdir -p ../../dist
@@ -90,7 +111,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Download all four build artifacts into the current directory
+      # Download the macOS arm64 build artifact into the current directory
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:

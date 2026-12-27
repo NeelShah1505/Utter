@@ -3,552 +3,515 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Utter Studio & Flow Dashboard</title>
+  <title>Utter Studio</title>
   <link rel="stylesheet" href="assets/settings.css">
 </head>
 <body>
   <div class="app-shell">
-    
-    <!-- === Sidebar Navigation === -->
-    <aside class="app-sidebar">
+
+    <!-- ═══ Sidebar ═══ -->
+    <aside class="app-sidebar" aria-label="Utter Studio">
       <div class="brand-header">
         <div class="brand-logo">
-          <svg class="wave-icon" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-            <line x1="12" y1="19" x2="12" y2="22"></line>
-          </svg>
-          <span class="brand-title">Utter Studio</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M12 3v18M6.5 7.5v9M17.5 7.5v9M2 10.5v3M22 10.5v3"></path>
+            </svg>
+          </span>
+          <span class="brand-title">Utter</span>
+          <span class="brand-tag">STUDIO</span>
         </div>
       </div>
 
-      <nav class="sidebar-nav">
-        <button class="nav-item active" data-tab="home">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg></span> <span class="nav-label">Home</span>
+      <nav class="sidebar-nav" aria-label="Sections">
+        <button type="button" class="nav-item active" data-tab="home" aria-current="page">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20z"></path><path d="M9.5 21.5V13h5v8.5"></path></svg>
+          <span>Home</span>
         </button>
-        <button class="nav-item" data-tab="dictionary">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></span> <span class="nav-label">Dictionary</span>
+        <button type="button" class="nav-item" data-tab="dictionary">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <span>Dictionary</span>
         </button>
-        <button class="nav-item" data-tab="snippets">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span> <span class="nav-label">Snippets & Style</span>
+        <button type="button" class="nav-item" data-tab="snippets">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+          <span>Styles</span>
         </button>
-        <button class="nav-item" data-tab="ai">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg></span> <span class="nav-label">AI & Models</span>
+        <button type="button" class="nav-item" data-tab="ai">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path></svg>
+          <span>AI Cleanup</span>
         </button>
-        <button class="nav-item" data-tab="settings">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span> <span class="nav-label">Settings</span>
+        <button type="button" class="nav-item" data-tab="settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Settings</span>
         </button>
 
-        <div class="sidebar-divider"></div>
+        <div class="sidebar-divider" aria-hidden="true"></div>
 
-        <button class="sidebar-btn-tour" id="btn-open-tour" type="button">
-          <span class="nav-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2L21 12l-6.6 2.8L12 22l-2.4-7.2L3 12l6.6-2.8L12 2z"></path></svg></span> <span class="nav-label">Setup Wizard</span>
+        <button type="button" class="nav-item nav-item--quiet" id="btn-open-tour">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m10 10 4-2-2 4-4 2Z"></path></svg>
+          <span>Setup Wizard</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-status-pill">
-          <span class="pulse-indicator"></span>
+        <div class="sidebar-status-pill" id="sidebar-status-pill">
+          <span class="status-dot" id="sidebar-engine-dot" aria-hidden="true"></span>
           <div class="sidebar-status-meta">
-            <span class="meta-title">Engine Active</span>
-            <span class="meta-sub">On-device English · private</span>
+            <span class="meta-title" id="sidebar-engine-title">Whisper · Local</span>
+            <span class="meta-sub" id="sidebar-engine-sub">On-device · no telemetry</span>
           </div>
         </div>
       </div>
     </aside>
 
-    <!-- === Main Content Views === -->
+    <!-- ═══ Main Content ═══ -->
     <main class="app-main-content">
-      <div id="startup-banner" class="ai-notice-card" hidden style="margin: 16px 24px 0;">
-        <div class="ai-notice-content">
-          <h4>Hotkey is not active</h4>
+      <div id="startup-banner" class="notice-banner" role="alert" hidden>
+        <div class="notice-banner__body">
+          <strong>Heads up</strong>
           <p id="startup-banner-text"></p>
         </div>
       </div>
-      
-      <!-- HOME DASHBOARD TAB -->
+
+      <!-- ── HOME ── -->
       <section id="view-home" class="view-panel active">
         <header class="view-header">
           <div class="hero-top-row">
             <div>
-              <h1 class="welcome-heading">Utter</h1>
-              <p class="welcome-subheading">Your offline voice dictation engine is active. Hold or click your hotkey anywhere in macOS to speak.</p>
+              <p class="eyebrow">[ 01 ] WORKSPACE</p>
+              <h1 class="page-title">Utter</h1>
+              <p class="page-subtitle">Press <kbd id="home-hotkey-kbd">⌘⇧D</kbd> in any app to speak, or drop a recording below. Transcribed locally.</p>
             </div>
-            <div class="hero-engine-pill" id="hero-engine-pill">
-              <span class="pulse-indicator"></span>
-              <span class="hero-pill-text">Target: <strong id="hero-app-name">Active App</strong> • <span class="hero-mode-tag" id="hero-app-mode">Auto-Detect</span></span>
+            <div class="hero-target-pill" id="hero-engine-pill">
+              <span class="status-dot status-dot--live" aria-hidden="true"></span>
+              <span class="hero-pill-text">Target: <strong id="hero-app-name">Active App</strong> · <span id="hero-app-mode">Auto-Detect</span></span>
             </div>
           </div>
 
-          <!-- Smart Context Mode Bar -->
-          <div class="smart-mode-bar" id="smart-mode-bar">
-            <span class="mode-bar-label">Smart Context:</span>
-            <button type="button" class="mode-chip active" data-mode="auto" title="Automatically format based on frontmost app (Cursor, Slack, Mail, etc.)">
-              <span class="mode-icon"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span> Auto-Detect
-            </button>
-            <button type="button" class="mode-chip" data-mode="code" title="Clean code comments, technical terms, and variable names">
-              <span class="mode-icon"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></span> Code Mode
-            </button>
-            <button type="button" class="mode-chip" data-mode="chat" title="Natural instant messaging phrasing for Slack & WhatsApp">
-              <span class="mode-icon"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span> Casual Chat
-            </button>
-            <button type="button" class="mode-chip" data-mode="pro" title="Grammatically impeccable prose for docs & reports">
-              <span class="mode-icon"><svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg></span> Pro Prose
-            </button>
+          <div class="mode-bar" id="smart-mode-bar" role="group" aria-label="Smart context mode for AI cleanup">
+            <span class="mode-bar-label">Cleanup mode</span>
+            <button type="button" class="mode-chip active" data-mode="auto" aria-pressed="true">Auto-Detect</button>
+            <button type="button" class="mode-chip" data-mode="code" aria-pressed="false">Code</button>
+            <button type="button" class="mode-chip" data-mode="chat" aria-pressed="false">Chat</button>
+            <button type="button" class="mode-chip" data-mode="email" aria-pressed="false">Email</button>
+            <button type="button" class="mode-chip" data-mode="pro" aria-pressed="false">Pro Prose</button>
           </div>
         </header>
 
-        <!-- Studio Action Cards: Audio Upload & Voice Input (matching shadcn UI) -->
         <div class="studio-actions-grid">
-          
-          <!-- Audio Upload Card (Left) -->
-          <div class="studio-card audio-upload-card-wrapper" id="card-audio-upload">
-            <div class="upload-dropzone" id="audio-dropzone" tabindex="0" role="button" aria-label="Upload audio recording">
-              <input type="file" id="audio-file-input" accept="audio/*" class="sr-only" style="display:none;">
-              
-              <div class="upload-icon-bg" id="upload-icon-bg">
-                <svg viewBox="0 0 24 24" width="44" height="44" stroke="currentColor" stroke-width="2" fill="none" class="upload-icon">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
+          <!-- File Transcription Card (real backend via symphonia + whisper) -->
+          <div class="glass-card action-card" id="card-audio-upload">
+            <div class="upload-dropzone" id="audio-dropzone" tabindex="0" role="button" aria-label="Choose or drop an audio recording to transcribe">
+              <div class="upload-idle" id="upload-icon-bg">
+                <span class="upload-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                </span>
+                <span class="upload-cta">Choose audio file…</span>
+                <span class="upload-formats">WAV · MP3 · M4A · FLAC · OGG · AIFF · CAF</span>
               </div>
 
-              <!-- Floating Audio Chip Animation when file dropped -->
               <div id="audio-chip-container" class="audio-chip" hidden>
-                <button type="button" id="btn-remove-audio" class="btn-chip-remove" title="Remove audio">&times;</button>
-                <div class="waveform-svg-container" id="waveform-container"></div>
-                <span class="audio-chip-name" id="audio-filename">audio.mp3</span>
-              </div>
-            </div>
-
-            <div class="card-text-footer">
-              <h3 class="card-title">Upload Your Audio</h3>
-              <p class="card-desc">Drop in your recordings and start transcribing instantly.</p>
-            </div>
-            <div id="upload-transcribe-status" class="upload-status-text"></div>
-          </div>
-
-          <!-- Voice Input Mic Card (Right) -->
-          <div class="studio-card voice-input-card-wrapper" id="card-voice-input">
-            <div class="voice-card-interactive-zone" id="voice-interactive-zone">
-              <div class="voice-card-content">
-                <div class="voice-input-pill" id="voice-input-btn" role="button" tabindex="0" title="Click to dictate or use ⌘⇧D anywhere on Mac" aria-label="Toggle voice dictation">
-                  <div class="voice-icon-box">
-                    <svg id="mic-svg-icon" class="mic-icon-svg" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
-                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                      <line x1="12" y1="19" x2="12" y2="22"></line>
-                    </svg>
-                    <div id="mic-stop-box" class="mic-stop-box" title="Click to Stop">
-                      <div class="mic-stop-square"></div>
-                    </div>
-                  </div>
-                  
-                  <div id="voice-listening-content" class="voice-listening-elements">
-                    <div class="voice-bars-container" id="voice-freq-bars">
-                      <!-- 12 frequency wave bars populated by JS -->
-                    </div>
-                    <span class="voice-timer" id="voice-timer">00:00</span>
-                  </div>
+                <div class="audio-chip__top">
+                  <span class="audio-chip-name" id="audio-filename">recording.m4a</span>
+                  <button type="button" id="btn-remove-audio" class="btn-icon-close" aria-label="Clear file">&times;</button>
                 </div>
-                <div class="voice-status-pill-sub" id="voice-status-sub">
-                  <span class="pulse-indicator"></span>
-                  <span id="voice-status-label">Ready to Record</span>
+                <div class="waveform-svg-container" id="waveform-container" aria-hidden="true"></div>
+                <div class="upload-progress" id="upload-progress" hidden>
+                  <div class="upload-progress__bar" id="upload-progress-bar"></div>
                 </div>
               </div>
             </div>
 
-            <div class="card-text-footer">
-              <h3 class="card-title">Live Voice Dictation</h3>
-              <p class="card-desc" id="voice-hint-msg">Click mic to dictate inside Utter or press <kbd>⌘⇧D</kbd> anywhere on your Mac.</p>
+            <div class="action-card__footer">
+              <div>
+                <h2 class="card-title">Transcribe a file</h2>
+                <p class="card-desc">Decodes on-device with Whisper. Nothing leaves your Mac.</p>
+              </div>
+              <div id="upload-transcribe-status" class="upload-status-text" aria-live="polite"></div>
+              <div id="upload-result-box" class="upload-result-box" hidden>
+                <p id="upload-result-text"></p>
+                <div class="upload-result-actions">
+                  <span id="upload-result-meta" class="mono-meta"></span>
+                  <button type="button" class="btn-action-sm" id="btn-copy-file-result">Copy</button>
+                </div>
+              </div>
             </div>
           </div>
 
+          <!-- Live Voice Dictation Card (real audio_level meter) -->
+          <div class="glass-card action-card" id="card-voice-input">
+            <div class="voice-zone" id="voice-interactive-zone">
+              <button type="button" class="voice-pill" id="voice-input-btn" aria-pressed="false" aria-label="Start or stop voice dictation">
+                <span class="voice-pill__icon">
+                  <svg id="mic-svg-icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="22"></line>
+                  </svg>
+                  <span class="mic-stop-square" aria-hidden="true"></span>
+                </span>
+                <span class="voice-pill__live" id="voice-listening-content">
+                  <span class="voice-bars-container" id="voice-freq-bars" aria-hidden="true"></span>
+                  <span class="voice-timer" id="voice-timer">00:00</span>
+                </span>
+              </button>
+
+              <div class="voice-status-line">
+                <span class="status-dot" id="voice-status-dot" aria-hidden="true"></span>
+                <span id="voice-status-label">Ready to record</span>
+              </div>
+            </div>
+
+            <div class="action-card__footer">
+              <h2 class="card-title">Live dictation</h2>
+              <p class="card-desc" id="voice-hint-msg">Click the mic or press <kbd id="voice-hotkey-kbd">⌘⇧D</kbd> anywhere on your Mac.</p>
+            </div>
+          </div>
         </div>
 
-        <!-- Stats Overview -->
+        <!-- Honest metrics computed strictly from local history.json -->
         <div class="stats-grid">
-          <div class="stat-card">
-            <span class="stat-label">Words Dictated</span>
+          <div class="glass-card stat-card">
+            <span class="stat-label">Words saved</span>
             <strong class="stat-value" id="stat-words">0</strong>
-            <span class="stat-trend trend-neutral">Real-time counter active</span>
+            <span class="stat-meta">Across local history</span>
           </div>
-          <div class="stat-card">
-            <span class="stat-label">Average Speed</span>
-            <strong class="stat-value" id="stat-wpm">0 <small>wpm</small></strong>
-            <span class="stat-trend trend-neutral">3x faster than typing</span>
+          <div class="glass-card stat-card">
+            <span class="stat-label">Entries</span>
+            <strong class="stat-value" id="stat-entries">0</strong>
+            <span class="stat-meta">Capped at 100 latest</span>
           </div>
-          <div class="stat-card">
-            <span class="stat-label">Active Streak</span>
-            <strong class="stat-value" id="stat-streak">0 <small>days</small></strong>
-            <span class="stat-trend trend-neutral">Speak today to begin streak</span>
+          <div class="glass-card stat-card">
+            <span class="stat-label">Avg length</span>
+            <strong class="stat-value" id="stat-avg">0 <small>words</small></strong>
+            <span class="stat-meta">Stored mode 0600</span>
           </div>
         </div>
 
-        <!-- Activity Feed -->
-        <div class="activity-section">
+        <!-- History feed -->
+        <section class="activity-section" aria-labelledby="recent-heading">
           <div class="section-top-bar">
-            <h3>Recent Transcriptions</h3>
-            <button class="btn-text-sm" id="btn-clear-history">Clear history</button>
-          </div>
-          <div id="history-list" class="history-list">
-            <div id="history-empty" class="empty-state-card">
-              <div class="empty-icon"><svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg></div>
-              <h4>No dictations yet</h4>
-              <p>Trigger dictation with Cmd+Shift+D anywhere on your Mac. Your real speech-to-text logs will appear here instantly with quick copy controls.</p>
+            <h2 id="recent-heading" class="section-heading">Recent transcriptions</h2>
+            <div class="clear-history-wrap">
+              <button type="button" class="btn-text-sm" id="btn-clear-history">Clear history</button>
+              <button type="button" class="btn-text-sm btn-text-danger" id="btn-clear-confirm" hidden>Confirm delete all</button>
+              <button type="button" class="btn-text-sm" id="btn-clear-cancel" hidden>Cancel</button>
             </div>
           </div>
-        </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
       </section>
 
-      <!-- DICTIONARY TAB -->
+      <!-- ── DICTIONARY ── -->
       <section id="view-dictionary" class="view-panel">
         <header class="view-header flex-header">
           <div>
+            <p class="eyebrow">[ 02 ] VOCABULARY</p>
             <h1 class="page-title">Dictionary</h1>
-            <p class="page-subtitle">Add proper nouns, personal jargon, and automatic word replacement acronyms.</p>
+            <p class="page-subtitle">Words here bias Whisper decoding <em>and</em> apply exact replacements after transcription.</p>
           </div>
-          <button class="btn-primary" id="btn-show-add-modal">+ Add new word</button>
+          <button type="button" class="btn-primary" id="btn-show-add-modal">+ Add word</button>
         </header>
 
-        <!-- Dictionary Hero Info -->
-        <div class="dict-info-card">
-          <div class="dict-info-text">
-            <h4>Utter speaks the way you speak</h4>
-            <p>Whenever Utter transcribes your speech, it automatically applies these vocabulary rules before inputting text at your cursor.</p>
+        <div class="glass-card dict-info-card">
+          <div>
+            <h2 class="card-title">Decode the words you actually use</h2>
+            <p class="card-desc">Add jargon, names, or abbreviations. Whisper receives your terms as <code>initial_prompt</code> so <code>useState</code> or <code>kubectl</code> lands right the first time.</p>
           </div>
-          <div class="chip-row">
-            <span class="dict-chip">ReactJS</span>
-            <span class="dict-chip">Utter Studio</span>
-            <span class="dict-chip">btw &rarr; by the way</span>
-            <span class="dict-chip">wip &rarr; work in progress</span>
+          <div class="chip-row" aria-hidden="true">
+            <span class="dict-chip">useState</span>
+            <span class="dict-chip">kubectl</span>
+            <span class="dict-chip">btw → by the way</span>
           </div>
         </div>
 
-        <!-- Filter & Search Bar -->
         <div class="table-toolbar">
-          <div class="filter-tabs">
-            <button class="filter-btn active" data-filter="all">All Words</button>
-            <button class="filter-btn" data-filter="replacements">Abbreviations & Rules</button>
+          <div class="filter-tabs" role="tablist" aria-label="Filter dictionary">
+            <button type="button" class="filter-btn active" role="tab" aria-selected="true" data-filter="all">All words</button>
+            <button type="button" class="filter-btn" role="tab" aria-selected="false" data-filter="replacements">Replacements</button>
           </div>
           <div class="search-box">
-            <input type="text" id="dict-search-input" placeholder="Search dictionary...">
+            <label for="dict-search-input" class="visually-hidden">Search dictionary</label>
+            <input type="search" id="dict-search-input" placeholder="Search dictionary…">
           </div>
         </div>
 
-        <!-- Add Dictionary Inline Box (Hidden by Default) -->
-        <div id="add-dict-box" class="add-dict-card" hidden>
-          <h4>New Dictionary Item</h4>
+        <form id="add-dict-box" class="glass-card add-dict-card" hidden>
+          <h2 class="card-title">New dictionary entry</h2>
           <div class="form-row-grid">
-            <div class="field-col">
-              <label>Spoken Word / Acronym</label>
-              <input type="text" id="new-word-input" placeholder="e.g. btw or neel">
+            <div class="field-item">
+              <label for="new-word-input">Spoken term or acronym</label>
+              <input type="text" id="new-word-input" placeholder="e.g. btw or kubectl" required>
             </div>
-            <div class="field-col">
-              <label>Replace With (Optional)</label>
-              <input type="text" id="new-replace-input" placeholder="e.g. by the way or ReactJS">
+            <div class="field-item">
+              <label for="new-replace-input">Replace with (optional)</label>
+              <input type="text" id="new-replace-input" placeholder="e.g. by the way">
             </div>
-            <div class="field-col btn-col">
-              <button class="btn-primary" id="btn-save-word">Add Rule</button>
-              <button class="btn-secondary" id="btn-cancel-word">Cancel</button>
+            <div class="form-row-btns">
+              <button type="submit" class="btn-primary" id="btn-save-word">Add</button>
+              <button type="button" class="btn-secondary" id="btn-cancel-word">Cancel</button>
             </div>
           </div>
-        </div>
+        </form>
 
-        <!-- Dictionary Table -->
-        <div class="table-container">
+        <div class="glass-card table-container">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Spoken Term / Word</th>
-                <th>Replacement Output</th>
-                <th class="col-actions">Actions</th>
+                <th scope="col">Spoken term</th>
+                <th scope="col">Replacement</th>
+                <th scope="col" class="col-actions">Actions</th>
               </tr>
             </thead>
-            <tbody id="dictionary-tbody">
-              <!-- Populated by JS -->
-            </tbody>
+            <tbody id="dictionary-tbody"></tbody>
           </table>
+          <div id="dict-empty-state" class="table-empty" hidden></div>
         </div>
       </section>
 
-      <!-- SNIPPETS & STYLES TAB -->
+      <!-- ── STYLES & SNIPPETS ── -->
       <section id="view-snippets" class="view-panel">
         <header class="view-header">
-          <h1 class="page-title">Writing Styles & Transforms</h1>
-          <p class="page-subtitle">Pre-configured styling transformations when AI Cleanup is activated.</p>
+          <p class="eyebrow">[ 03 ] WRITING STYLES</p>
+          <h1 class="page-title">Styles &amp; Transforms</h1>
+          <p class="page-subtitle">Pick a default writing prompt used whenever AI Cleanup is enabled.</p>
         </header>
 
-        <div id="ai-status-notice" class="ai-notice-card" hidden>
-          <div class="ai-notice-icon">
-            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        <div id="ai-status-notice" class="notice-banner" hidden>
+          <div class="notice-banner__body">
+            <strong>AI Cleanup is currently off</strong>
+            <p>Your selection is saved, and will take effect as soon as you pick Local Ollama or a Cloud API key in AI Cleanup.</p>
           </div>
-          <div class="ai-notice-content">
-            <h4>AI Cleanup Engine Disabled</h4>
-            <p>Raw Transcription (None) is active. Select an AI engine in <strong>AI & Models</strong> to enable automatic writing transformations.</p>
-          </div>
-          <button type="button" class="btn-goto-ai" id="btn-goto-ai-tab">Configure AI &rarr;</button>
+          <button type="button" class="btn-secondary btn-sm" id="btn-goto-ai-tab">Configure AI →</button>
         </div>
 
         <div class="styles-grid">
-          <div class="style-card" data-style="natural">
-            <div class="style-header">
-              <span class="style-icon"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"></path></svg></span>
-              <h4>Natural &amp; Clean</h4>
-              <span class="badge-status">Default</span>
-            </div>
-            <p>Removes stutters, false starts, and filler words ("um", "uh") while keeping your natural voice intact.</p>
-            <div class="style-example">
-              <small><strong>Spoken:</strong> "um so basically I think we should push the release tomorrow"</small>
-              <small><strong>Output:</strong> "I think we should push the release tomorrow."</small>
-            </div>
-            <button type="button" class="btn-style-apply" data-style-target="natural">Apply Style</button>
-          </div>
+          <button type="button" class="glass-card style-card" data-style="natural">
+            <span class="style-header">
+              <span class="style-title">Natural &amp; Clean</span>
+              <span class="pill-mono badge-status">Default</span>
+            </span>
+            <span class="style-desc">Removes stutters, false starts, and filler words while keeping your natural phrasing.</span>
+            <span class="style-example">
+              <small><strong>In:</strong> "um so basically I think we should push the release tomorrow"</small>
+              <small><strong>Out:</strong> "I think we should push the release tomorrow."</small>
+            </span>
+            <span class="style-cta">Apply style</span>
+          </button>
 
-          <div class="style-card" data-style="email">
-            <div class="style-header">
-              <span class="style-icon"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg></span>
-              <h4>Professional Email</h4>
-              <span class="badge-status">Optional</span>
-            </div>
-            <p>Formats conversational explanations into polished, corporate-ready emails with polite greetings and sign-offs.</p>
-            <div class="style-example">
-              <small><strong>Spoken:</strong> "tell sam we finished the deploy and everything looks stable"</small>
-              <small><strong>Output:</strong> "Hi Sam, I wanted to let you know that we have successfully finished the deployment, and all systems remain completely stable."</small>
-            </div>
-            <button type="button" class="btn-style-apply" data-style-target="email">Apply Style</button>
-          </div>
+          <button type="button" class="glass-card style-card" data-style="email">
+            <span class="style-header">
+              <span class="style-title">Professional Email</span>
+              <span class="pill-mono badge-status">Optional</span>
+            </span>
+            <span class="style-desc">Turns rough thoughts into structured, polite email prose without inventing facts.</span>
+            <span class="style-example">
+              <small><strong>In:</strong> "tell sam we finished the deploy and everything looks stable"</small>
+              <small><strong>Out:</strong> "Hi Sam, we finished the deployment and everything looks stable."</small>
+            </span>
+            <span class="style-cta">Apply style</span>
+          </button>
 
-          <div class="style-card" data-style="chat">
-            <div class="style-header">
-              <span class="style-icon"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></span>
-              <h4>Casual Chat &amp; Slack</h4>
-              <span class="badge-status">Optional</span>
-            </div>
-            <p>Direct, concise formatting without fluff or formal salutations. Optimal for messaging team members.</p>
-            <div class="style-example">
-              <small><strong>Spoken:</strong> "hey can you take a look at the pull request when you get a sec"</small>
-              <small><strong>Output:</strong> "Quick ping — could you check the PR when you have a sec?"</small>
-            </div>
-            <button type="button" class="btn-style-apply" data-style-target="chat">Apply Style</button>
-          </div>
+          <button type="button" class="glass-card style-card" data-style="chat">
+            <span class="style-header">
+              <span class="style-title">Casual Chat</span>
+              <span class="pill-mono badge-status">Optional</span>
+            </span>
+            <span class="style-desc">Direct and concise for Slack, Discord, and Messages. No stiff sign-offs.</span>
+            <span class="style-example">
+              <small><strong>In:</strong> "hey can you take a look at the pull request when you get a sec"</small>
+              <small><strong>Out:</strong> "Could you check the PR when you have a sec?"</small>
+            </span>
+            <span class="style-cta">Apply style</span>
+          </button>
 
-          <div class="style-card" data-style="developer">
-            <div class="style-header">
-              <span class="style-icon"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></span>
-              <h4>Developer &amp; Code</h4>
-              <span class="badge-status">Optional</span>
-            </div>
-            <p>Preserves CamelCase, snake_case, variable names, programming languages, and terminal CLI syntax.</p>
-            <div class="style-example">
-              <small><strong>Spoken:</strong> "run cargo build release in apps slash desktop and commit to main"</small>
-              <small><strong>Output:</strong> "Run `cargo build --release` in `apps/desktop` and commit to `main`."</small>
-            </div>
-            <button type="button" class="btn-style-apply" data-style-target="developer">Apply Style</button>
-          </div>
+          <button type="button" class="glass-card style-card" data-style="developer">
+            <span class="style-header">
+              <span class="style-title">Developer &amp; Code</span>
+              <span class="pill-mono badge-status">Optional</span>
+            </span>
+            <span class="style-desc">Preserves camelCase, snake_case, flags, paths, and technical terminology.</span>
+            <span class="style-example">
+              <small><strong>In:</strong> "run cargo build release in apps slash desktop and commit to main"</small>
+              <small><strong>Out:</strong> "Run cargo build --release in apps/desktop and commit to main."</small>
+            </span>
+            <span class="style-cta">Apply style</span>
+          </button>
         </div>
 
-        <!-- VOICE SNIPPETS & QUICK EXPANSIONS -->
-        <div class="snippets-section">
-          <div class="section-top-bar" style="margin-top: 36px; margin-bottom: 14px;">
+        <section class="snippets-section" aria-labelledby="snippets-heading">
+          <div class="section-top-bar">
             <div>
-              <h3 style="font-size: 1.15rem; font-weight: 600; color: var(--text);">Voice Snippets &amp; Quick Expansions</h3>
-              <p style="font-size: 0.85rem; color: var(--muted); margin-top: 2px;">Not in this version. Use Dictionary for word replacements. The cards below are examples of a later feature, and they do nothing.</p>
+              <h2 id="snippets-heading" class="section-heading">Voice Snippets <span class="pill-mono">Planned</span></h2>
+              <p class="page-subtitle">Not implemented in v0.1.0. Use Dictionary for exact word replacements today.</p>
             </div>
           </div>
-          <div class="snippet-presets-grid">
-            <div class="snippet-preset-card">
-              <div class="snippet-trigger-badge">Trigger: "my email"</div>
-              <div class="snippet-arrow">&rarr;</div>
-              <div class="snippet-output-text">name@example.com</div>
+          <div class="snippet-presets-grid" aria-label="Planned snippet examples">
+            <div class="glass-card snippet-card">
+              <span class="snippet-trigger">"my email"</span>
+              <span class="snippet-arrow" aria-hidden="true">→</span>
+              <span class="snippet-output">name@example.com</span>
             </div>
-            <div class="snippet-preset-card">
-              <div class="snippet-trigger-badge">Trigger: "meeting link"</div>
-              <div class="snippet-arrow">&rarr;</div>
-              <div class="snippet-output-text">https://meet.google.com/abc-defg-hij</div>
+            <div class="glass-card snippet-card">
+              <span class="snippet-trigger">"meeting link"</span>
+              <span class="snippet-arrow" aria-hidden="true">→</span>
+              <span class="snippet-output">https://meet.google.com/…</span>
             </div>
-            <div class="snippet-preset-card">
-              <div class="snippet-trigger-badge">Trigger: "standup update"</div>
-              <div class="snippet-arrow">&rarr;</div>
-              <div class="snippet-output-text">Yesterday: Done. Today: In review. Blockers: None.</div>
+            <div class="glass-card snippet-card">
+              <span class="snippet-trigger">"standup update"</span>
+              <span class="snippet-arrow" aria-hidden="true">→</span>
+              <span class="snippet-output">Yesterday / Today / Blockers</span>
             </div>
           </div>
-        </div>
+        </section>
       </section>
 
-      <!-- AI & MODELS TAB -->
+      <!-- ── AI CLEANUP ── -->
       <section id="view-ai" class="view-panel">
         <header class="view-header">
-          <h1 class="page-title">AI Integration & Engines</h1>
-          <p class="page-subtitle">Configure external LLMs, personal API keys, or local offline Ollama models to clean up stutter and apply dictionary grammar.</p>
+          <p class="eyebrow">[ 04 ] POST-PROCESSING</p>
+          <h1 class="page-title">AI Cleanup</h1>
+          <p class="page-subtitle">Optional LLM pass to strip filler words, fix grammar, and resolve spoken self-corrections. Off by default.</p>
         </header>
 
-        <div class="ai-engine-selector">
-          <h3>Choose your AI Cleanup Engine</h3>
-          <div class="engine-cards-group">
-            
-            <label class="engine-card">
-              <input type="radio" name="engine-type" value="None" checked>
-              <div class="engine-box">
-                <span class="engine-emoji"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
-                <strong>Raw Transcription (None)</strong>
-                <p>Zero latency, 100% offline acoustic speech-to-text. Directly types your voice without LLM preprocessing.</p>
-              </div>
-            </label>
-
-            <label class="engine-card">
-              <input type="radio" name="engine-type" value="LocalOllama">
-              <div class="engine-box">
-                <span class="engine-emoji"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>
-                <strong>Local Ollama (Offline AI)</strong>
-                <p>Runs open-source LLMs directly on your device via http://localhost:11434. Total privacy and local grammar cleanup.</p>
-              </div>
-            </label>
-
-            <label class="engine-card">
-              <input type="radio" name="engine-type" value="OpenAiCompat">
-              <div class="engine-box">
-                <span class="engine-emoji"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></span>
-                <strong>Cloud AI API / Own Key</strong>
-                <p>Connect any OpenAI, Anthropic Claude, Groq, or custom LLM endpoint using your personal API key.</p>
-              </div>
-            </label>
-
-          </div>
+        <div class="engine-cards-group" role="radiogroup" aria-label="AI cleanup engine">
+          <label class="glass-card engine-card">
+            <input type="radio" name="engine-type" value="None" checked>
+            <div class="engine-box">
+              <strong>Off (Raw transcript)</strong>
+              <p>Inserts what Whisper or Apple heard directly. Nothing leaves your Mac.</p>
+            </div>
+          </label>
+          <label class="glass-card engine-card">
+            <input type="radio" name="engine-type" value="LocalOllama">
+            <div class="engine-box">
+              <strong>Local Ollama</strong>
+              <p>Runs open-source LLMs locally on <code>localhost:11434</code>. Full privacy.</p>
+            </div>
+          </label>
+          <label class="glass-card engine-card">
+            <input type="radio" name="engine-type" value="OpenAiCompat">
+            <div class="engine-box">
+              <strong>Cloud / OpenAI-compatible</strong>
+              <p>Connect OpenAI, Groq, Anthropic's OpenAI layer, or your own HTTPS gateway.</p>
+            </div>
+          </label>
         </div>
 
-        <!-- Raw Transcription Info Card -->
-        <div id="box-None" class="engine-config-panel">
+        <div id="box-None" class="glass-card config-panel">
           <div class="panel-heading">
-            <h4 class="heading-with-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-              Direct Offline Acoustic Dictation
-            </h4>
-            <span class="badge-status enabled" style="background: rgba(34, 197, 94, 0.15); color: #22c55e;">Zero Latency &bull; 100% Offline</span>
+            <h2 class="card-title">Direct on-device dictation</h2>
+            <span class="pill-mono">NO CLOUD</span>
           </div>
-          <p style="font-size: 0.88rem; color: var(--muted); line-height: 1.5; margin: 0;">
-            Speech is converted to text directly via on-device acoustic models on your Mac without routing through any external LLM or cloud API. Dictation has zero latency and works completely offline without internet.
-          </p>
+          <p class="card-desc" id="box-none-desc">Speech is transcribed locally on your Mac without routing through any LLM or cloud endpoint.</p>
         </div>
 
-        <!-- Local Ollama Configuration -->
-        <div id="box-LocalOllama" class="engine-config-panel" hidden>
+        <div id="box-LocalOllama" class="glass-card config-panel" hidden>
           <div class="panel-heading">
-            <h4 class="heading-with-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-              Local Ollama Configuration
-            </h4>
-            <a href="https://ollama.com" target="_blank" class="link-help">Install Ollama &rarr;</a>
+            <h2 class="card-title">Local Ollama</h2>
+            <a href="https://ollama.com" target="_blank" rel="noopener" class="link-help">ollama.com ↗</a>
           </div>
           <div class="config-grid">
             <div class="field-item">
-              <label for="ollama-local-url">Ollama Endpoint URL</label>
+              <label for="ollama-local-url">Endpoint URL</label>
               <input type="url" id="ollama-local-url" value="http://localhost:11434" placeholder="http://localhost:11434">
             </div>
             <div class="field-item">
-              <label for="ollama-local-model">Model Name</label>
-              <input type="text" id="ollama-local-model" placeholder="e.g. llama3, mistral, deepseek-r1, qwen2.5" value="llama3">
+              <label for="ollama-local-model">Model name</label>
+              <input type="text" id="ollama-local-model" list="cleanup-models" placeholder="e.g. llama3.1:8b" value="llama3.1:8b">
             </div>
           </div>
         </div>
 
-        <!-- Cloud API Key Configuration -->
-        <div id="box-OpenAiCompat" class="engine-config-panel" hidden>
+        <div id="box-OpenAiCompat" class="glass-card config-panel" hidden>
           <div class="panel-heading">
-            <h4 class="heading-with-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line></svg>
-              Custom Cloud AI Provider
-            </h4>
-            <span class="badge-secure"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" style="vertical-align: middle; margin-right: 4px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg> API Key Stored securely in OS Keychain</span>
+            <h2 class="card-title">OpenAI-compatible endpoint</h2>
+            <span class="pill-mono" id="keychain-status-pill">Keychain: com.utter.app</span>
           </div>
           <div class="provider-presets">
-            <button type="button" class="btn-preset" data-url="https://api.openai.com" data-model="gpt-4o-mini">OpenAI GPT-4o</button>
-            <button type="button" class="btn-preset" data-url="https://api.groq.com/openai/v1" data-model="llama-3.3-70b-versatile">Groq Lightning</button>
-            <button type="button" class="btn-preset" data-url="https://api.anthropic.com/v1" data-model="claude-3-5-sonnet-20241022">Anthropic Claude</button>
+            <button type="button" class="btn-preset" data-url="https://api.openai.com" data-model="gpt-4o-mini">OpenAI</button>
+            <button type="button" class="btn-preset" data-url="https://api.groq.com/openai/v1" data-model="llama-3.3-70b-versatile">Groq</button>
+            <button type="button" class="btn-preset" data-url="https://api.anthropic.com/v1" data-model="claude-3-5-sonnet-20241022">Anthropic (OpenAI layer)</button>
           </div>
           <div class="config-grid">
             <div class="field-item">
-              <label for="oai-url">API Endpoint URL</label>
+              <label for="oai-url">API endpoint URL</label>
               <input type="url" id="oai-url" placeholder="https://api.openai.com">
             </div>
             <div class="field-item">
-              <label for="oai-model">Model Identifier</label>
-              <input type="text" id="oai-model" placeholder="e.g. gpt-4o-mini or llama-3.3-70b-versatile">
+              <label for="oai-model">Model identifier</label>
+              <input type="text" id="oai-model" list="cleanup-models" placeholder="e.g. gpt-4o-mini">
             </div>
             <div class="field-item full-width">
-              <label for="oai-key">Personal API Key</label>
-              <input type="password" id="oai-key" placeholder="sk-... (Leave unchanged to keep securely vaulted key)">
+              <label for="oai-key">API key (stored in macOS Keychain, never in config.toml)</label>
+              <div class="key-input-row">
+                <input type="password" id="oai-key" autocomplete="off" placeholder="Leave blank to keep existing Keychain key">
+                <button type="button" class="btn-secondary btn-sm" id="btn-delete-key" hidden>Remove saved key</button>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Custom AI Writing Style Prompt -->
-        <div id="box-CustomPrompt" class="engine-config-panel" style="margin-top: 24px;">
+        <div id="box-CustomPrompt" class="glass-card config-panel" hidden>
           <div class="panel-heading">
-            <h4 class="heading-with-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-              Custom AI Writing Style (Prompt)
-            </h4>
-            <span class="badge-status">Optional</span>
+            <h2 class="card-title">Custom instructions</h2>
+            <span class="pill-mono">OPTIONAL</span>
           </div>
-          <p style="font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; margin-top: -12px;">
-            Define exactly how the AI should format your spoken words. For example: <br/>
-            <em>"Translate to professional Spanish"</em> or <em>"Fix my grammar and format as markdown bullet points."</em>
-          </p>
-          <div class="field-item full-width">
-            <textarea id="ai-custom-prompt" rows="3" placeholder="Leave empty to use the default grammar-fixing style." style="width: 100%; border-radius: 8px; padding: 12px; border: 1px solid var(--border); background: var(--surface-hover); color: var(--text); font-family: var(--font); resize: vertical;"></textarea>
-          </div>
+          <label for="ai-custom-prompt" class="field-hint">Override the default transcript-editor prompt. Self-correction and prompt-injection guards always remain active.</label>
+          <textarea id="ai-custom-prompt" rows="3" placeholder="Leave empty to use the built-in editor prompt."></textarea>
         </div>
 
-        <!-- Connection Tester -->
-        <div class="test-action-bar" id="test-bar">
-          <button type="button" id="cleanup-test-btn" class="btn-test"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" style="vertical-align: middle; margin-right: 6px;"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg> Test AI Connection & Latency</button>
-          <span id="cleanup-test-result" class="test-result-msg"></span>
+        <datalist id="cleanup-models"></datalist>
+
+        <div class="test-action-bar" id="test-bar" hidden>
+          <button type="button" id="cleanup-test-btn" class="btn-secondary">Test connection &amp; latency</button>
+          <button type="button" id="cleanup-models-btn" class="btn-secondary">Fetch available models</button>
+          <span id="cleanup-test-result" class="test-result-msg" aria-live="polite"></span>
         </div>
+        <div id="cleanup-models-list" class="models-chips-row" aria-live="polite"></div>
       </section>
 
-      <!-- GENERAL SETTINGS TAB -->
+      <!-- ── SETTINGS ── -->
       <section id="view-settings" class="view-panel">
         <header class="view-header">
-          <h1 class="page-title">General Settings</h1>
-          <p class="page-subtitle">Configure audio devices, system keyboard triggers, and hardware options.</p>
+          <p class="eyebrow">[ 05 ] PREFERENCES</p>
+          <h1 class="page-title">Settings</h1>
+          <p class="page-subtitle">Permissions, hotkey, audio input, speech engine, and local data.</p>
         </header>
 
         <div class="settings-list-group">
-          
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>macOS Accessibility Permission</h4>
-              <p>Required for Utter to insert transcribed text directly into active apps (Cursor, Xcode, Chrome, Slack, etc.).</p>
+              <h2>Accessibility permission</h2>
+              <p>Required to type transcripts directly into the focused app. Without it, text is still saved in History.</p>
             </div>
             <div class="perm-control-group">
               <span id="accessibility-badge" class="perm-badge perm-badge-warning">
-                <span class="perm-dot perm-dot-warning"></span>
-                <span class="perm-text">Action Required</span>
+                <span class="perm-dot" aria-hidden="true"></span>
+                <span>Checking…</span>
               </span>
-              <button type="button" id="btn-grant-accessibility" class="btn-system-perm" title="Open macOS Accessibility Settings">
-                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                <span>Open System Settings</span>
-                <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" style="opacity: 0.65; margin-left: 2px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-              </button>
+              <button type="button" id="btn-grant-accessibility" class="btn-secondary btn-sm">Open System Settings ↗</button>
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Global Dictation Hotkey</h4>
-              <p>Trigger voice dictation from any active app in macOS without opening this dashboard.</p>
+              <label for="hotkey-input"><h2>Global hotkey</h2></label>
+              <p>Press anywhere to start or stop dictation.</p>
             </div>
             <div class="setting-control">
               <input type="text" id="hotkey-input" class="input-hotkey" value="CmdOrCtrl+Shift+D" placeholder="CmdOrCtrl+Shift+D">
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Microphone Input Device</h4>
-              <p>Select which hardware microphone to record dictation audio from.</p>
+              <label for="audio-device-select"><h2>Microphone</h2></label>
+              <p>Select the input device for dictation.</p>
             </div>
             <div class="setting-control">
               <select id="audio-device-select" class="select-control">
@@ -557,235 +520,187 @@
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Model file</h4>
-              <p>macOS uses Apple on-device speech. Files in this folder are listed for a future engine and are not used today.</p>
+              <h2>Transcription engine</h2>
+              <p>Whisper runs locally with higher accuracy and Dictionary biasing (one-time download). Apple on-device needs no download and supports English (US).</p>
             </div>
             <div class="setting-control">
-              <select id="model-select" class="select-control">
-                <option value="">Bundled High-Speed Apple Speech / Default</option>
-              </select>
+              <div class="segmented" role="radiogroup" aria-label="Transcription engine">
+                <label class="segmented__opt"><input type="radio" name="speech-engine" value="whisper" checked><span>Whisper</span></label>
+                <label class="segmented__opt"><input type="radio" name="speech-engine" value="apple"><span>Apple</span></label>
+              </div>
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row setting-row--stack" id="whisper-models-card">
             <div class="setting-desc">
-              <h4>Tactile Sound Feedback (Earcons)</h4>
-              <p>Play crisp, subtle audio chimes when voice dictation starts and stops.</p>
+              <h2>Whisper models</h2>
+              <p>Downloads are SHA-256 verified before install. <code>base.en</code> is the fastest default.</p>
+            </div>
+            <div id="whisper-models-list" class="whisper-models"></div>
+          </div>
+
+          <select id="model-select" hidden>
+            <option value="">Default</option>
+          </select>
+
+          <div class="glass-card setting-row">
+            <div class="setting-desc">
+              <label for="toggle-sound-effects"><h2>Sound cues</h2></label>
+              <p>Subtle rising/falling chimes when dictation starts and stops. Synced with the floating bubble.</p>
             </div>
             <div class="setting-control">
-              <label class="switch-toggle" title="Toggle audio feedback">
+              <label class="switch-toggle">
                 <input type="checkbox" id="toggle-sound-effects" checked>
-                <span class="switch-slider"></span>
+                <span class="switch-slider" aria-hidden="true"></span>
               </label>
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Live typing while you speak</h4>
-              <p>Off by default. When on, each revision is typed with backspaces. That can fight you if you type at the same time, and it can wreck undo. Leave this off unless you want the experimental behavior.</p>
+              <label for="toggle-live-typing"><h2>Live typing while speaking <span class="pill-mono">Experimental</span></h2></label>
+              <p>Off by default. Sends synthetic backspaces on each partial revision (Apple engine only; Whisper inserts once on stop).</p>
             </div>
             <div class="setting-control">
-              <label class="switch-toggle" title="Type partial transcripts while listening">
+              <label class="switch-toggle">
                 <input type="checkbox" id="toggle-live-typing">
-                <span class="switch-slider"></span>
+                <span class="switch-slider" aria-hidden="true"></span>
               </label>
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Smart Context Auto-Routing</h4>
-              <p>Only applies when AI cleanup is on. Biases the cleanup prompt from the front app (code, chat, or email). It does not change Apple speech recognition.</p>
+              <label for="toggle-smart-routing"><h2>Smart context auto-routing</h2></label>
+              <p>When AI Cleanup is on and Cleanup mode is Auto-Detect, biases the prompt for Code, Chat, Email, or Pro Prose.</p>
             </div>
             <div class="setting-control">
-              <label class="switch-toggle" title="Toggle context auto-routing">
+              <label class="switch-toggle">
                 <input type="checkbox" id="toggle-smart-routing" checked>
-                <span class="switch-slider"></span>
+                <span class="switch-slider" aria-hidden="true"></span>
               </label>
             </div>
           </div>
 
-          <div class="setting-item-card">
+          <div class="glass-card setting-row">
             <div class="setting-desc">
-              <h4>Local Data Storage & Privacy</h4>
-              <p>Config: <code>~/Library/Application Support/Utter/config.toml</code><br/>History is saved locally in <code>history.json</code> until you clear it.<br/>API keys: macOS Keychain, service <code>com.utter.app</code></p>
+              <h2>Local data &amp; diagnostics</h2>
+              <p>Config: <code>~/Library/Application Support/Utter/config.toml</code> · History: <code>history.json</code> (mode 0600) · Keychain: <code>com.utter.app</code></p>
             </div>
-            <div class="setting-control">
-              <button type="button" id="btn-open-config-dir" class="btn-secondary btn-sm" style="display: flex; align-items: center; gap: 6px;">
-                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
-                Open in Finder
-              </button>
-              <button type="button" id="btn-copy-diagnostics" class="btn-secondary btn-sm" style="display: flex; align-items: center; gap: 6px; margin-top: 8px;">
-                Copy diagnostics
-              </button>
-              <p id="diagnostics-status" class="save-status-msg"></p>
+            <div class="setting-btns">
+              <button type="button" id="btn-open-config-dir" class="btn-secondary btn-sm">Open in Finder</button>
+              <button type="button" id="btn-copy-diagnostics" class="btn-secondary btn-sm">Copy diagnostics</button>
+              <span id="diagnostics-status" class="mono-meta" aria-live="polite"></span>
             </div>
           </div>
-
         </div>
 
-        <!-- About & Footer info -->
         <footer class="about-section">
-          <p>Utter 0.1.0 · macOS Apple Silicon · on-device English (US) speech · no telemetry</p>
+          <p id="about-footer-text">Utter 0.1.0 · macOS Apple Silicon · local Whisper + Apple fallback · no telemetry</p>
         </footer>
       </section>
-
     </main>
 
-    <!-- === Sticky Save Toolbar === -->
-    <div class="sticky-save-toolbar">
-      <span class="save-status-msg" id="save-status"></span>
+    <!-- Floating toast for instant actions (Styles, diagnostics, errors) -->
+    <div id="studio-toast" class="studio-toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Sticky Save Toolbar (Settings & AI tabs) -->
+    <div class="sticky-save-toolbar" id="save-toolbar" hidden>
+      <span class="save-status-msg" id="save-status" aria-live="polite"></span>
       <div class="toolbar-actions">
-        <button type="button" id="cancel-btn" class="btn-secondary">Discard Changes</button>
-        <button type="button" id="save-btn" class="btn-primary-glow">Save Settings</button>
+        <button type="button" id="cancel-btn" class="btn-secondary">Discard</button>
+        <button type="button" id="save-btn" class="btn-primary">Save settings</button>
       </div>
     </div>
+  </div>
 
-    <!-- === Interactive Onboarding Wizard Modal === -->
-    <div class="onboarding-overlay" id="onboarding-modal" hidden style="display: none;">
-      <div class="onboarding-card">
-        <button type="button" class="btn-close-modal" id="btn-close-onboarding" title="Close tour">&times;</button>
-        
-        <!-- Step Indicator -->
-        <div class="onboarding-stepper">
-          <div class="step-dot active" data-step="1"></div>
-          <div class="step-dot" data-step="2"></div>
-          <div class="step-dot" data-step="3"></div>
-          <div class="step-dot" data-step="4"></div>
+  <!-- Native modal <dialog> for Setup Wizard (built-in Escape, inert backdrop, focus trap) -->
+  <dialog class="onboarding-dialog" id="onboarding-modal" aria-labelledby="onboard-dialog-title">
+    <div class="onboarding-card">
+      <button type="button" class="btn-icon-close modal-close" id="btn-close-onboarding" aria-label="Close setup wizard">&times;</button>
+
+      <div class="onboarding-stepper" aria-hidden="true">
+        <span class="step-dot active" data-step="1"></span>
+        <span class="step-dot" data-step="2"></span>
+        <span class="step-dot" data-step="3"></span>
+        <span class="step-dot" data-step="4"></span>
+      </div>
+
+      <div class="onboarding-step active" id="onboard-step-1">
+        <div class="onboard-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 3v18M6.5 7.5v9M17.5 7.5v9M2 10.5v3M22 10.5v3"></path>
+          </svg>
         </div>
+        <h2 class="onboard-title" id="onboard-dialog-title">Welcome to Utter</h2>
+        <p class="onboard-subtitle">Type with your voice anywhere on macOS. Transcribed on your machine, with no account and no telemetry.</p>
 
-        <!-- Step 1: Welcome -->
-        <div class="onboarding-step active" id="onboard-step-1">
-          <div class="onboard-hero-logo">
-            <svg viewBox="0 0 48 48" width="56" height="56" fill="none">
-              <defs>
-                <linearGradient id="onboardGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#818cf8"/>
-                  <stop offset="50%" stop-color="#6366f1"/>
-                  <stop offset="100%" stop-color="#06b6d4"/>
-                </linearGradient>
-              </defs>
-              <rect width="48" height="48" rx="14" fill="rgba(99, 102, 241, 0.2)" stroke="rgba(99, 102, 241, 0.6)" stroke-width="1.5"/>
-              <path d="M14 12v12a10 10 0 0 0 20 0V12" stroke="url(#onboardGrad)" stroke-width="3.5" stroke-linecap="round"/>
-              <line x1="20" y1="18" x2="20" y2="26" stroke="url(#onboardGrad)" stroke-width="2.5" stroke-linecap="round"/>
-              <line x1="24" y1="14" x2="24" y2="30" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
-              <line x1="28" y1="18" x2="28" y2="26" stroke="url(#onboardGrad)" stroke-width="2.5" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <h2 class="onboard-title">Welcome to Utter Studio</h2>
-          <p class="onboard-subtitle">Type at the speed of thought. 100% offline, zero telemetry, and ultra-low latency on macOS.</p>
-          
-          <div class="onboard-features-list">
-            <div class="onboard-feature-row">
-              <span class="feat-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
-              <div><strong>3x Faster Than Typing:</strong> Speak naturally anywhere in macOS and your words appear instantly.</div>
-            </div>
-            <div class="onboard-feature-row">
-              <span class="feat-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
-              <div><strong>100% Private & Offline:</strong> Runs locally on Apple Neural Engine. No accounts, no data logging.</div>
-            </div>
-            <div class="onboard-feature-row">
-              <span class="feat-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg></span>
-              <div><strong>Smart Context Routing:</strong> Automatically formats code for Cursor, chat for Slack, and email for Mail.</div>
-            </div>
-          </div>
+        <ul class="onboard-features-list">
+          <li><strong>Local Whisper by default:</strong> Download <code>base.en</code> (~142 MB) in Settings for strong accuracy and Dictionary biasing — or use Apple on-device immediately.</li>
+          <li><strong>Private &amp; offline:</strong> Zero audio leaves your Mac. Optional AI cleanup stays off until you enable it.</li>
+          <li><strong>Built-in safety:</strong> Skips password fields, ignores silence and fans, and never touches your clipboard.</li>
+        </ul>
 
-          <button type="button" class="btn-onboard-primary" id="btn-onboard-next-1">Get Started in 60s →</button>
+        <button type="button" class="btn-primary btn-full" id="btn-onboard-next-1">Continue →</button>
+      </div>
+
+      <div class="onboarding-step" id="onboard-step-2" hidden>
+        <h2 class="onboard-title">Check Accessibility</h2>
+        <p class="onboard-subtitle">Utter needs Accessibility permission so it can type transcribed text into the focused app.</p>
+        <div class="perm-onboard-box">
+          <span id="onboard-perm-badge" class="perm-badge perm-badge-warning">
+            <span class="perm-dot" aria-hidden="true"></span>
+            <span>Checking…</span>
+          </span>
+          <button type="button" id="btn-onboard-grant-access" class="btn-secondary">Open System Settings ↗</button>
+          <p class="field-hint">Enable <strong>Utter</strong> in <em>System Settings → Privacy &amp; Security → Accessibility</em>.</p>
         </div>
-
-        <!-- Step 2: Microphone Calibration -->
-        <div class="onboarding-step" id="onboard-step-2" hidden style="display: none;">
-          <div class="onboard-hero-logo">
-            <svg viewBox="0 0 24 24" width="40" height="40" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="22"></line>
-            </svg>
-          </div>
-          <h2 class="onboard-title">Hardware Microphone Test</h2>
-          <p class="onboard-subtitle">Speak out loud right now to calibrate and verify your microphone input level.</p>
-          
-          <div class="mic-meter-box">
-            <div class="mic-bars-canvas" id="onboard-mic-bars">
-              <!-- Live decibel bars populated by JS -->
-            </div>
-            <span class="mic-meter-status" id="onboard-mic-status">Microphone active • Say something!</span>
-          </div>
-
-          <div class="onboard-btn-group">
-            <button type="button" class="btn-onboard-secondary" id="btn-onboard-back-2">← Back</button>
-            <button type="button" class="btn-onboard-primary" id="btn-onboard-next-2">Mic Looks Great →</button>
-          </div>
+        <div class="onboard-btn-group">
+          <button type="button" class="btn-secondary" id="btn-onboard-back-2">← Back</button>
+          <button type="button" class="btn-primary" id="btn-onboard-next-2">Continue →</button>
         </div>
+      </div>
 
-        <!-- Step 3: Accessibility Permission Guardian -->
-        <div class="onboarding-step" id="onboard-step-3" hidden style="display: none;">
-          <div class="onboard-hero-logo">
-            <svg viewBox="0 0 24 24" width="40" height="40" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            </svg>
-          </div>
-          <h2 class="onboard-title">macOS Accessibility Guardian</h2>
-          <p class="onboard-subtitle">Required for Utter to insert your dictated text directly into active windows (Cursor, Slack, Chrome, Xcode).</p>
-          
-          <div class="perm-onboard-box">
-            <div class="perm-status-row-center">
-              <span id="onboard-perm-badge" class="perm-badge perm-badge-warning">
-                <span class="perm-dot perm-dot-warning"></span>
-                Action Required
-              </span>
-            </div>
-            <button type="button" id="btn-onboard-grant-access" class="btn-system-perm" style="margin-top: 14px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-              <span>Open System Settings</span>
-              <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" style="opacity: 0.65; margin-left: 2px;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            </button>
-            <p class="perm-onboard-hint">Turn on the toggle for <strong>Utter</strong> under <em>System Settings → Privacy & Security → Accessibility</em>.</p>
-          </div>
-
-          <div class="onboard-btn-group">
-            <button type="button" class="btn-onboard-secondary" id="btn-onboard-back-3">← Back</button>
-            <button type="button" class="btn-onboard-primary" id="btn-onboard-next-3">Continue →</button>
-          </div>
+      <div class="onboarding-step" id="onboard-step-3" hidden>
+        <h2 class="onboard-title">Pick your engine</h2>
+        <p class="onboard-subtitle">Whisper (~142 MB) gives higher accuracy and respects your Dictionary. Apple on-device works right away with English (US).</p>
+        <div class="perm-onboard-box">
+          <p class="card-desc">You can download or switch models anytime in <strong>Settings → Transcription engine</strong>.</p>
+          <button type="button" class="btn-secondary" id="btn-onboard-open-models">Go to Settings after wizard</button>
         </div>
+        <div class="onboard-btn-group">
+          <button type="button" class="btn-secondary" id="btn-onboard-back-3">← Back</button>
+          <button type="button" class="btn-primary" id="btn-onboard-next-3">Continue →</button>
+        </div>
+      </div>
 
-        <!-- Step 4: Interactive Test Drive -->
-        <div class="onboarding-step" id="onboard-step-4" hidden style="display: none;">
-          <div class="onboard-hero-logo">
-            <svg viewBox="0 0 24 24" width="40" height="40" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"></path>
-              <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"></path>
-              <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"></path>
-              <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path>
-            </svg>
-          </div>
-          <h2 class="onboard-title">Your First Dictation</h2>
-          <p class="onboard-subtitle">Click the mic button or hit <kbd>⌘⇧D</kbd> anywhere on your Mac and say a short test sentence.</p>
-          
-          <div class="onboard-test-box">
-            <div class="voice-input-pill" id="onboard-test-mic-btn" role="button" tabindex="0">
-              <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none">
+      <div class="onboarding-step" id="onboard-step-4" hidden>
+        <h2 class="onboard-title">First dictation test</h2>
+        <p class="onboard-subtitle">Click below (or press <kbd>⌘⇧D</kbd>), say a short sentence, and click again to stop. Watch the real level meter react.</p>
+        <div class="onboard-test-box">
+          <button type="button" class="voice-pill" id="onboard-test-mic-btn" aria-pressed="false" aria-label="Start or stop test dictation">
+            <span class="voice-pill__icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                 <line x1="12" y1="19" x2="12" y2="22"></line>
               </svg>
-            </div>
-            <div class="onboard-test-hint" id="onboard-test-hint">Click mic to record test speech</div>
-            <div class="onboard-live-result" id="onboard-live-result">
-              <em>Spoken words will appear here in real-time...</em>
-            </div>
-          </div>
-
-          <button type="button" class="btn-onboard-primary btn-sparkle" id="btn-onboard-finish">Launch Utter Studio →</button>
+              <span class="mic-stop-square" aria-hidden="true"></span>
+            </span>
+          </button>
+          <div class="mic-bars-canvas" id="onboard-mic-bars" aria-hidden="true"></div>
+          <p class="field-hint" id="onboard-test-hint">Click the mic to test</p>
+          <p class="onboard-live-result" id="onboard-live-result">Spoken words will appear here.</p>
         </div>
-
+        <div class="onboard-btn-group">
+          <button type="button" class="btn-secondary" id="btn-onboard-back-4">← Back</button>
+          <button type="button" class="btn-primary" id="btn-onboard-finish">Done</button>
+        </div>
       </div>
     </div>
-
-  </div>
+  </dialog>
 
   <script type="module" src="assets/settings.bundle.js"></script>
 </body>

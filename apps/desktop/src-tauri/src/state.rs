@@ -8,7 +8,7 @@
 //
 // SharedState = Arc<Mutex<AppState>> — shared between Tauri commands and hotkey handler.
 
-use crate::engine::{PlatformEngine, SessionId};
+use crate::engine::{AsrEngine, SessionId};
 use crate::mic::CaptureHandle;
 use crate::settings::{self, Settings};
 use serde::{Deserialize, Serialize};
@@ -41,8 +41,9 @@ pub struct AppState {
     /// Owns the cpal stream. Dropping it stops the microphone.
     pub capture_handle: Option<CaptureHandle>,
 
-    /// Initialised lazily on first dictation.
-    pub engine: Option<Arc<PlatformEngine>>,
+    /// Initialised lazily on first dictation. Trait object so the engine can be
+    /// chosen at runtime (Apple or whisper.cpp).
+    pub engine: Option<Arc<dyn AsrEngine>>,
 
     /// Thread that forwards mic chunks to the speech engine.
     /// Joined on stop, after the capture handle (and its channel sender) is dropped.
@@ -50,6 +51,9 @@ pub struct AppState {
 
     /// Current user settings (loaded from disk at startup, updated by set_settings).
     pub settings: Settings,
+
+    /// Sample rate of the active capture stream (for accurate duration logs).
+    pub sample_rate: u32,
 
     /// Shown in Studio when the hotkey could not be registered. Not a crash.
     pub startup_warning: Option<String>,
@@ -62,14 +66,15 @@ pub fn unpoison<T>(result: std::sync::LockResult<T>) -> T {
 impl AppState {
     pub fn new() -> Self {
         Self {
-            status:         Status::Idle,
-            session_id:     None,
-            audio_buffer:   Arc::new(Mutex::new(Vec::with_capacity(16_000 * 60))),
-            last_streamed:  Arc::new(Mutex::new(String::new())),
+            status: Status::Idle,
+            session_id: None,
+            audio_buffer: Arc::new(Mutex::new(Vec::with_capacity(16_000 * 60))),
+            last_streamed: Arc::new(Mutex::new(String::new())),
             capture_handle: None,
-            engine:         None,
-            audio_feeder:   None,
-            settings:       settings::load(),
+            engine: None,
+            audio_feeder: None,
+            settings: settings::load(),
+            sample_rate: 16_000,
             startup_warning: None,
         }
     }

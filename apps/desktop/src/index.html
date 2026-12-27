@@ -6,20 +6,7 @@
   <title>Utter</title>
   <link rel="stylesheet" href="assets/bubble.css">
 </head>
-<body>
-
-  <!--
-    Transcript bubble — the only thing shown in the main window.
-    The window is small (400×600), always-on-top, positioned near the cursor.
-    It shows the live partial transcript while the user is speaking, then
-    the final transcript before it inserts and disappears.
-
-    States drive CSS classes on <body>:
-      .state-idle          → bubble hidden, status dot grey
-      .state-listening     → bubble shown, mic active indicator pulsing
-      .state-transcribing  → bubble shown, spinner, no mic indicator
-      .state-error         → bubble shown with error message
-  -->
+<body class="state-idle">
 
   <div class="bubble" id="bubble" role="status" aria-live="polite" aria-atomic="false">
     <div class="bubble__header">
@@ -28,14 +15,16 @@
         <span class="status-label" id="status-label">Ready</span>
       </div>
 
-      <!-- Active target app chip -->
       <div class="target-app-chip" id="target-app-chip">
-        <span id="target-app-icon" class="target-app-svg"><svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
+        <span id="target-app-icon" class="target-app-svg" aria-hidden="true"></span>
         <span id="target-app-name">Auto-Detect</span>
       </div>
 
-      <!-- Live audio resonance wave bars -->
-      <div class="bubble-waveform" id="bubble-waveform" hidden>
+      <div class="bubble-waveform" id="bubble-waveform" aria-hidden="true" hidden>
+        <span class="b-bar"></span>
+        <span class="b-bar"></span>
+        <span class="b-bar"></span>
+        <span class="b-bar"></span>
         <span class="b-bar"></span>
         <span class="b-bar"></span>
         <span class="b-bar"></span>
@@ -44,12 +33,10 @@
       </div>
     </div>
 
-    <p class="bubble__text" id="transcript-text">
-      <!-- Partial transcript text appears here while listening -->
-    </p>
+    <p class="bubble__text" id="transcript-text"></p>
 
     <p class="bubble__hint" id="hint-text">
-      Press <kbd>⌘⇧D</kbd> anywhere to speak · press again to insert
+      Press <kbd id="hint-hotkey">⌘⇧D</kbd> anywhere to speak · press again to insert
     </p>
 
     <div class="bubble__error" id="error-box" hidden>

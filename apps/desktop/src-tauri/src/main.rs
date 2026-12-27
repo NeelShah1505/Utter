@@ -16,6 +16,7 @@
 // These are forward declarations that will be used once each phase is implemented.
 #![allow(dead_code)]
 
+mod audio_file;
 mod cleanup;
 mod commands;
 mod engine;
@@ -25,6 +26,7 @@ mod hotkey;
 mod insert;
 mod logic;
 mod mic;
+mod models;
 mod persist;
 mod settings;
 mod state;
@@ -51,7 +53,9 @@ fn install_panic_hook() {
     let path = crash_log_path();
     std::panic::set_hook(Box::new(move |info| {
         let msg = format!("{info}\n");
-        eprintln!("Utter crashed. A local note was saved. Nothing was sent over the network.\n{msg}");
+        eprintln!(
+            "Utter crashed. A local note was saved. Nothing was sent over the network.\n{msg}"
+        );
         if let Some(path) = &path {
             let _ = std::fs::OpenOptions::new()
                 .create(true)
@@ -74,10 +78,8 @@ fn main() {
     #[cfg(not(debug_assertions))]
     let default_level = "utter=info,warn";
 
-    env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or(default_level),
-    )
-    .init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_level))
+        .init();
 
     log::info!("Utter v{} starting", env!("CARGO_PKG_VERSION"));
 
@@ -103,11 +105,18 @@ fn main() {
             commands::get_status,
             commands::get_settings,
             commands::set_settings,
+            commands::set_smart_mode,
             commands::set_keychain_secret,
+            commands::has_keychain_secret,
             commands::delete_keychain_secret,
             commands::list_audio_devices,
             commands::list_models,
+            commands::list_model_catalog,
+            commands::download_model,
+            commands::pick_audio_file,
+            commands::transcribe_file,
             commands::test_cleanup,
+            commands::list_cleanup_models,
             commands::get_logs,
             commands::get_startup_warning,
             commands::diagnostics_report,
@@ -134,13 +143,13 @@ fn main() {
             let handle = app.handle();
 
             // Register the global hotkey
-            let hotkey_str = shared_state.lock().expect("state poisoned").settings.hotkey.clone();
+            let hotkey_str = crate::state::unpoison(shared_state.lock()).settings.hotkey.clone();
             if let Err(e) = hotkey::register(handle, shared_state.clone(), &hotkey_str) {
                 let message = format!(
                     "The hotkey {hotkey_str} is not active. Another app may be using it. Change it in Settings. {e}"
                 );
                 log::error!("{message}");
-                shared_state.lock().expect("state poisoned").startup_warning = Some(message);
+                crate::state::unpoison(shared_state.lock()).startup_warning = Some(message);
             }
 
             // Show and focus the studio dashboard on initial launch

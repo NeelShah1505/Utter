@@ -1,268 +1,290 @@
-/* bubble.css — Premium Transcript bubble styles */
+/* bubble.css — Utter floating glass transcript bubble.
+   Shared tokens with Utter Studio (settings.css) and the landing site:
+   monochrome paper/obsidian + recording red (#FF3B30) as the single chroma. */
 
 :root {
-  --bg:         transparent;
-  --surface:    rgba(250, 250, 250, 0.95); /* Nearly solid fallback */
-  --border:     rgba(0, 0, 0, 0.1);
-  --text:       #111827; /* Crisp dark font */
-  --muted:      #6B7280;
-  --accent:     #000000; /* Pure black accent */
-  --recording:  #FF3B30; /* iOS Red */
-  --error:      #FF453A;
-  --radius:     20px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
-  --shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --surface:        rgba(248, 248, 246, 0.88);
+  --surface-edge:   rgba(255, 255, 255, 0.72);
+  --border:         rgba(10, 10, 12, 0.11);
+  --chip-bg:        rgba(10, 10, 12, 0.05);
+  --chip-border:    rgba(10, 10, 12, 0.08);
+  --text:           #0A0A0C;
+  --muted:          #5A606B;
+  --accent:         #0A0A0C;
+  --recording:      #FF3B30;
+  --error:          #D92D20;
+  --error-bg:       rgba(255, 59, 48, 0.09);
+  --error-border:   rgba(255, 59, 48, 0.28);
+  --kbd-bg:         rgba(10, 10, 12, 0.06);
+  --radius:         20px;
+  --font:           -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+  --mono:           ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --shadow:         0 24px 60px -16px rgba(0, 0, 0, 0.22), 0 4px 14px -4px rgba(0, 0, 0, 0.08);
+  --ease:           cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface:    rgba(30, 30, 30, 0.65);
-    --border:     rgba(255, 255, 255, 0.15);
-    --text:       #F9FAFB;
-    --muted:      #9CA3AF;
-    --accent:     #FFFFFF;
-    --shadow: 0 8px 32px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.12);
+    --surface:      rgba(22, 22, 25, 0.82);
+    --surface-edge: rgba(255, 255, 255, 0.14);
+    --border:       rgba(255, 255, 255, 0.12);
+    --chip-bg:      rgba(255, 255, 255, 0.08);
+    --chip-border:  rgba(255, 255, 255, 0.10);
+    --text:         #F4F4F2;
+    --muted:        #9A9FA8;
+    --accent:       #F4F4F2;
+    --recording:    #FF453A;
+    --error:        #FF6961;
+    --error-bg:     rgba(255, 69, 58, 0.14);
+    --error-border: rgba(255, 69, 58, 0.34);
+    --kbd-bg:       rgba(255, 255, 255, 0.10);
+    --shadow:       0 28px 64px -18px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.3);
   }
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+html, body {
+  background: transparent;
+  overflow: hidden;
+}
+
 body {
   font-family: var(--font);
-  background: transparent;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-  /* Allow room for shadow */
   padding: 24px;
-  /* Ensure the body takes full height of transparent window */
   height: 100vh;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  overflow: hidden;
 }
 
 .bubble {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px 24px;
+  padding: 16px 20px;
   width: 100%;
-  max-width: 360px;
-  min-height: 90px;
+  max-width: 356px;
+  min-height: 82px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  
-  /* Extreme Glassmorphism */
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
-  box-shadow: var(--shadow);
-  
-  /* Smooth Entry/Exit */
+  gap: 10px;
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--surface-edge);
   opacity: 0;
-  transform: translateY(20px) scale(0.95);
-  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
-              transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(18px) scale(0.96);
+  transition: opacity 0.28s var(--ease), transform 0.36s var(--ease), border-color 0.24s ease, box-shadow 0.28s ease;
 }
 
-/* Bubble is shown when any state class is present except idle */
 body:not(.state-idle) .bubble {
   opacity: 1;
   transform: translateY(0) scale(1);
+}
+
+body.state-listening .bubble {
+  border-color: color-mix(in srgb, var(--recording) 38%, var(--border));
+  box-shadow: var(--shadow), inset 0 1px 0 var(--surface-edge), 0 0 0 1px color-mix(in srgb, var(--recording) 16%, transparent);
+}
+
+body.state-error .bubble {
+  border-color: var(--error-border);
 }
 
 .bubble__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
-  gap: 8px;
+  gap: 10px;
 }
 
-/* Status bar */
 .bubble__status {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.target-app-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 2px 9px;
-  border-radius: 999px;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  transition: all 200ms ease;
-}
-
-.bubble-waveform {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 14px;
-}
-
-.b-bar {
-  width: 2px;
-  height: 4px;
-  background: #818cf8;
-  border-radius: 999px;
-  animation: bBarPulse 0.9s ease-in-out infinite alternate;
-}
-.b-bar:nth-child(2) { animation-delay: 0.18s; height: 10px; }
-.b-bar:nth-child(3) { animation-delay: 0.36s; height: 14px; }
-.b-bar:nth-child(4) { animation-delay: 0.12s; height: 8px; }
-.b-bar:nth-child(5) { animation-delay: 0.28s; height: 5px; }
-
-@keyframes bBarPulse {
-  0% { transform: scaleY(0.4); opacity: 0.6; }
-  100% { transform: scaleY(1.3); opacity: 1; }
+  flex-shrink: 0;
 }
 
 .status-indicator {
-  width: 12px;
-  height: 12px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--muted);
-  flex-shrink: 0;
   position: relative;
-  transition: background 300ms ease;
+  flex-shrink: 0;
+  transition: background-color 0.22s ease;
 }
 
 .status-indicator::after {
   content: '';
   position: absolute;
-  top: -4px;
-  left: -4px;
-  right: -4px;
-  bottom: -4px;
+  inset: -4px;
   border-radius: 50%;
-  background: inherit;
+  background: var(--recording);
   opacity: 0;
   z-index: -1;
 }
 
-/* State: listening — pulsing red mic indicator */
-body.state-listening .status-indicator {
-  background: var(--recording);
+body.state-listening .status-indicator { background: var(--recording); }
+body.state-transcribing .status-indicator { background: var(--accent); }
+body.state-error .status-indicator { background: var(--error); }
+
+@media (prefers-reduced-motion: no-preference) {
+  body.state-listening .status-indicator::after {
+    animation: bubble-ripple 1.6s var(--ease) infinite;
+  }
+  body.state-transcribing .status-indicator {
+    animation: bubble-pulse 0.9s ease-in-out infinite alternate;
+  }
 }
 
-body.state-listening .status-indicator::after {
-  animation: ripple 1.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+@keyframes bubble-ripple {
+  0%   { transform: scale(0.75); opacity: 0.55; }
+  100% { transform: scale(2.35); opacity: 0; }
 }
 
-body.state-transcribing .status-indicator {
-  background: var(--accent);
-  animation: throb 1s ease-in-out infinite alternate;
-}
-
-body.state-error .status-indicator { 
-  background: var(--error); 
-}
-
-@keyframes ripple {
-  0%   { transform: scale(0.8); opacity: 0.6; }
-  100% { transform: scale(2.2); opacity: 0; }
-}
-
-@keyframes throb {
-  0%   { opacity: 0.5; }
+@keyframes bubble-pulse {
+  0%   { opacity: 0.35; }
   100% { opacity: 1; }
 }
 
 .status-label {
-  font-size: 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
-  transition: color 300ms ease;
+  transition: color 0.22s ease;
 }
 
 body.state-listening    .status-label { color: var(--recording); }
 body.state-transcribing .status-label { color: var(--accent); }
 body.state-error        .status-label { color: var(--error); }
 
-/* Transcript text */
+.target-app-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target-app-svg { display: inline-flex; flex-shrink: 0; }
+#target-app-name { overflow: hidden; text-overflow: ellipsis; }
+
+/* Real-time amplitude waveform driven by `audio_level` events from Rust */
+.bubble-waveform {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.b-bar {
+  width: 2.5px;
+  height: 18px;
+  background: var(--recording);
+  border-radius: 999px;
+  transform: scaleY(0.18);
+  transform-origin: center;
+  opacity: 0.85;
+  will-change: transform;
+}
+
 .bubble__text {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.45;
+  letter-spacing: -0.012em;
   color: var(--text);
-  min-height: 1.5em;
+  min-height: 1.45em;
   word-break: break-word;
-  letter-spacing: -0.01em;
-  /* Word fade-in effect for live transcription */
 }
 
-/* We will inject spans with class "word-appear" for partials */
-.word-appear {
-  display: inline-block;
-  animation: fadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.bubble__text:empty {
+  display: none;
 }
 
-@keyframes fadeUp {
-  0% { opacity: 0; transform: translateY(4px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-/* Hint line */
 .bubble__hint {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 500;
   color: var(--muted);
-  margin-top: 4px;
 }
 
 .bubble__hint kbd {
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.75rem;
-  background: rgba(120, 120, 120, 0.15);
-  border: 1px solid rgba(120, 120, 120, 0.2);
-  border-radius: 4px;
-  padding: 2px 6px;
-  box-shadow: 0 1px 1px rgba(0,0,0,0.05);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--kbd-bg);
+  border: 1px solid var(--chip-border);
+  border-radius: 5px;
+  padding: 1px 6px;
 }
 
-/* Error box */
 .bubble__error {
-  margin-top: 4px;
-  border: 1px solid rgba(255, 69, 58, 0.3);
+  border: 1px solid var(--error-border);
   border-radius: 12px;
-  padding: 12px 16px;
-  background: rgba(255, 69, 58, 0.1);
+  padding: 11px 13px;
+  background: var(--error-bg);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 .bubble__error p {
-  font-size: 0.875rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
   color: var(--error);
   font-weight: 500;
 }
 
 .bubble__error button {
   align-self: flex-start;
-  font-size: 0.8125rem;
+  font-family: var(--font);
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  border-radius: 6px;
+  background: var(--chip-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   cursor: pointer;
   padding: 4px 12px;
-  transition: background 150ms ease;
+  transition: background-color 0.15s ease;
 }
 
 .bubble__error button:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--chip-border);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--recording);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    transition: opacity 0.12s ease;
+    transform: none;
+  }
+  body:not(.state-idle) .bubble {
+    transform: none;
+  }
+  .b-bar {
+    transform: scaleY(0.45);
+  }
 }
